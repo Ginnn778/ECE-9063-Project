@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home Health Agency Cost Report Data Analysis (2020-2022)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .summary {
+            padding: 40px;
+            background: #f8f9fa;
+        }
+        
+        .summary h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 2em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-left: 5px solid #667eea;
+            transition: transform 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+        
+        .stat-card h3 {
+            color: #667eea;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .label {
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .content h2 {
+            color: #667eea;
+            margin: 40px 0 20px 0;
+            font-size: 2em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .visualization {
+            margin: 30px 0;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .visualization h3 {
+            color: #764ba2;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+        
+        .visualization img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+            display: block;
+        }
+        
+        .key-findings {
+            background: #e3f2fd;
+            padding: 30px;
+            border-radius: 10px;
+            margin: 30px 0;
+            border-left: 5px solid #2196f3;
+        }
+        
+        .key-findings h3 {
+            color: #1976d2;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+        
+        .key-findings ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .key-findings li {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(33, 150, 243, 0.2);
+        }
+        
+        .key-findings li:before {
+            content: "✓ ";
+            color: #2196f3;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        
+        .top-list {
+            background: #f1f8e9;
+            padding: 25px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        
+        .top-list h4 {
+            color: #689f38;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        
+        .top-list ol {
+            padding-left: 25px;
+        }
+        
+        .top-list li {
+            padding: 8px 0;
+            font-size: 1.1em;
+        }
+        
+        footer {
+            background: #333;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            margin-top: 40px;
+        }
+        
+        .methodology {
+            background: #fff3e0;
+            padding: 30px;
+            border-radius: 10px;
+            margin: 30px 0;
+            border-left: 5px solid #ff9800;
+        }
+        
+        .methodology h3 {
+            color: #f57c00;
+            margin-bottom: 15px;
+        }
+        
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 1.8em;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏥 Home Health Agency Cost Report Data Analysis</h1>
+            <p>Comprehensive Analysis Report 2020-2022</p>
+        </header>
+        
+        <div class="summary">
+            <h2>📖 Project Background</h2>
+            <div class="methodology">
+                <h3>Data Source</h3>
+                <p style="margin-bottom: 15px; line-height: 1.8;">
+                    <strong>Dataset Name</strong>: Home Health Agency Cost Report<br>
+                    <strong>Source Agency</strong>: Centers for Medicare & Medicaid Services (CMS)<br>
+                    <strong>Official Website</strong>: <a href="https://www.cms.gov" target="_blank" style="color: #2196f3;">https://www.cms.gov</a><br>
+                    <strong>Data Nature</strong>: Public government data from US federal healthcare regulatory agency<br>
+                    <strong>Data Description</strong>: All home health agencies participating in Medicare and Medicaid programs must submit cost reports to CMS regularly
+                </p>
+                
+                <h3 style="margin-top: 25px;">Research Questions Framework</h3>
+                <p style="margin-bottom: 10px;">This project conducts in-depth data analysis around the following 8 core questions:</p>
+                <ol style="padding-left: 25px; line-height: 2;">
+                    <li><strong>Industry Development Trends</strong> - Temporal changes in institution count, costs, and visits</li>
+                    <li><strong>Cost Structure Analysis</strong> - Cost proportion of various healthcare services and optimization opportunities</li>
+                    <li><strong>Geographic Distribution Differences</strong> - Healthcare resource allocation across US states</li>
+                    <li><strong>Profitability Assessment</strong> - Industry financial health and risk identification</li>
+                    <li><strong>Service Efficiency Research</strong> - Correlation analysis of visits, costs, and revenue</li>
+                    <li><strong>Key Metrics Correlation</strong> - Exploring internal relationships among financial indicators</li>
+                    <li><strong>Healthcare Episodes Management</strong> - Episode type distribution and cost analysis</li>
+                    <li><strong>Institution Type Comparison</strong> - Operating model comparison of different control types</li>
+                </ol>
+            </div>
+        </div>
+        
+        <div class="summary">
+            <h2>📊 Data Overview</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Total Records</h3>
+                    <div class="value">30,378</div>
+                    <div class="label">Three-year cumulative data</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Institutions</h3>
+                    <div class="value">11,090</div>
+                    <div class="label">Independent healthcare facilities</div>
+                </div>
+                <div class="stat-card">
+                    <h3>States Covered</h3>
+                    <div class="value">55</div>
+                    <div class="label">Across all US states</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Three-Year Total Cost</h3>
+                    <div class="value">$64.83B</div>
+                    <div class="label">Billion USD</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Medicare Visits</h3>
+                    <div class="value">212.08M</div>
+                    <div class="label">Million visits</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Average Cost Per Visit</h3>
+                    <div class="value">$305.69</div>
+                    <div class="label">USD</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Profitable Institutions</h3>
+                    <div class="value">64.9%</div>
+                    <div class="label">13,954 institutions profitable</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Average Net Income</h3>
+                    <div class="value">$341,668</div>
+                    <div class="label">Per institution</div>
+                </div>
+            </div>
+            
+            <div class="key-findings">
+                <h3>🔍 Key Findings</h3>
+                <ul>
+                    <li><strong>Cost Increase Trend:</strong> Grew from $19.77B in 2020 to $22.90B in 2022, a 15.8% increase</li>
+                    <li><strong>Stable Visits:</strong> Medicare annual visits remained around 70 million, showing stable service demand</li>
+                    <li><strong>Declining Profitability:</strong> Average net income in 2022 decreased by 49.5% compared to 2021, industry facing challenges</li>
+                    <li><strong>Regional Concentration:</strong> California, Texas, and Florida account for 46.7% of total institutions</li>
+                    <li><strong>Service Structure:</strong> Nursing Care (RN) has the highest cost proportion, averaging $1,162,741, as core service</li>
+                    <li><strong>Episodes Analysis:</strong> Full Episodes (No Outliers) account for 86.2%, the primary service model</li>
+                </ul>
+            </div>
+            
+            <div class="top-list">
+                <h4>🏆 TOP10 States (by Number of Institutions)</h4>
+                <ol>
+                    <li><strong>California (CA):</strong> 5,835 institutions</li>
+                    <li><strong>Texas (TX):</strong> 5,417 institutions</li>
+                    <li><strong>Florida (FL):</strong> 2,809 institutions</li>
+                    <li><strong>Ohio (OH):</strong> 1,912 institutions</li>
+                    <li><strong>Illinois (IL):</strong> 1,490 institutions</li>
+                    <li><strong>Michigan (MI):</strong> 1,142 institutions</li>
+                    <li><strong>Pennsylvania (PA):</strong> 1,113 institutions</li>
+                    <li><strong>Massachusetts (MA):</strong> 672 institutions</li>
+                    <li><strong>Virginia (VA):</strong> 637 institutions</li>
+                    <li><strong>Oklahoma (OK):</strong> 633 institutions</li>
+                </ol>
+            </div>
+        </div>
+        
+        <div class="content">
+            <h2>📈 Visualization Analysis Results</h2>
+            
+            <div class="visualization">
+                <h3>1. Annual Trends Analysis</h3>
+                <img src="1_Annual_Trends_Analysis.png" alt="Annual Trends Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Shows changes in the number of institutions, total costs, Medicare visits, and average cost per visit from 2020-2022.
+                    Clearly demonstrates continuously rising costs while visits remain relatively stable.
+                </p>
+            </div>
+            
+            <div class="visualization">
+                <h3>2. Cost Structure Analysis</h3>
+                <img src="2_Cost_Structure_Analysis.png" alt="Cost Structure Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Detailed breakdown of cost composition across various healthcare services including nursing, physical therapy, occupational therapy, speech therapy, etc.
+                    Nursing Care (RN) costs account for the largest proportion and are the primary expense item for healthcare institutions.
+                </p>
+            </div>
+            
+            <div class="visualization">
+                <h3>3. Geographic Distribution Analysis</h3>
+                <img src="3_Geographic_Distribution_Analysis.png" alt="Geographic Distribution Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Displays the distribution of healthcare institutions across US states, total costs, and Medicare visits.
+                    California, Texas, and Florida lead in all metrics.
+                </p>
+            </div>
+            
+            <div class="visualization">
+                <h3>4. Profitability Analysis</h3>
+                <img src="4_Profitability_Analysis.png" alt="Profitability Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Analyzes the profitability of healthcare institutions, including annual net income trends, profitable/loss-making institution ratios,
+                    profit distribution, and the relationship between revenue and costs. 64.9% of institutions remain profitable.
+                </p>
+            </div>
+            
+            <div class="visualization">
+                <h3>5. Key Metrics Correlation Analysis</h3>
+                <img src="5_Correlation_Analysis.png" alt="Correlation Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Heatmap showing correlations among key financial metrics including total cost, visits, episodes, net patient revenue, net income, etc.
+                    Total cost and Medicare visits show strong positive correlation (0.802).
+                </p>
+            </div>
+            
+            <div class="visualization">
+                <h3>6. Visit Volume In-Depth Analysis</h3>
+                <img src="6_Visit_Analysis.png" alt="Visit Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Detailed analysis of different types of visits including Medicare, Medicaid, and others,
+                    as well as visit volume distribution by service type and the relationship between patient count and visits.
+                </p>
+            </div>
+            
+            <div class="visualization">
+                <h3>7. Healthcare Episodes Analysis</h3>
+                <img src="7_Episodes_Analysis.png" alt="Episodes Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Analyzes the proportion, trends, total charges, and average charges of different healthcare episode types.
+                    Full Episodes (No Outliers) account for 86.2%, the primary healthcare service delivery method.
+                </p>
+            </div>
+            
+            <div class="visualization">
+                <h3>8. Institution Control Type Analysis</h3>
+                <img src="8_Institution_Type_Analysis.png" alt="Institution Type Analysis">
+                <p style="margin-top: 15px; color: #666;">
+                    Shows the distribution of different control types (For-Profit Corporation, Non-Profit, Government, etc.),
+                    quantity changes, average costs, and average net income. For-Profit Corporation type accounts for 74.7%.
+                </p>
+            </div>
+            
+            <div class="methodology">
+                <h3>📋 Methodology</h3>
+                <p style="margin-bottom: 10px;">This analysis employs the following methods and tools:</p>
+                <ul style="padding-left: 20px; margin-top: 10px;">
+                    <li><strong>Data Source:</strong> Home Health Agency Cost Reports 2020-2022, totaling 30,378 records</li>
+                    <li><strong>Analysis Tools:</strong> Python (Pandas, NumPy, Matplotlib, Seaborn)</li>
+                    <li><strong>Analysis Dimensions:</strong> Temporal trends, geographic distribution, cost structure, profitability, service types, etc.</li>
+                    <li><strong>Visualization:</strong> 8 high-quality charts covering multiple analytical perspectives</li>
+                    <li><strong>Statistical Methods:</strong> Descriptive statistics, correlation analysis, trend analysis, group comparison, etc.</li>
+                </ul>
+            </div>
+            
+            <div class="key-findings">
+                <h3>💡 Business Insights & Recommendations</h3>
+                <ul>
+                    <li><strong>Cost Control:</strong> Facing continuously rising costs, institutions need to optimize operational efficiency, with focus on nursing cost management</li>
+                    <li><strong>Service Quality:</strong> While maintaining stable Medicare visits, improve service quality to enhance competitiveness</li>
+                    <li><strong>Profitability Optimization:</strong> With significant profitability decline in 2022, need to reassess pricing strategies and cost structure</li>
+                    <li><strong>Regional Strategy:</strong> California, Texas, Florida markets are highly competitive, requiring differentiated positioning</li>
+                    <li><strong>Service Model:</strong> Optimize episode management, reduce outliers, increase proportion of Full Episodes (No Outliers)</li>
+                    <li><strong>Digital Transformation:</strong> Leverage technology to improve operational efficiency and reduce management costs</li>
+                </ul>
+            </div>
+        </div>
+        
+        <footer>
+            <p>© 2024 Home Health Agency Cost Report Analysis | Analysis Period: 2020-2022</p>
+            <p style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                This report is generated based on publicly available healthcare institution cost data and is for reference and learning purposes only
+            </p>
+        </footer>
+    </div>
+</body>
+</html>

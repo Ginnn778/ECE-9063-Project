@@ -1,0 +1,893 @@
+"""
+家庭医疗机构成本报告数据分析
+复杂数据分析与可视化
+"""
+
+import sys
+import os
+
+# 首先检查并安装必要的包
+try:
+    import pandas as pd
+    import numpy as np
+    import matplotlib
+    matplotlib.use('Agg')  # 使用非交互式后端
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    from pathlib import Path
+    import warnings
+    warnings.filterwarnings('ignore')
+    
+    # 设置英文字体
+    plt.rcParams['font.family'] = 'Arial'
+    plt.rcParams['axes.unicode_minus'] = False
+    
+    # 设置样式
+    sns.set_style("whitegrid")
+    sns.set_palette("husl")
+    
+except ImportError as e:
+    print(f"Missing required library: {e}")
+    print("Installing dependencies...")
+    os.system("pip install pandas numpy matplotlib seaborn -q")
+    print("Please re-run the script")
+    sys.exit(1)
+
+class HealthcareAnalysis:
+    """Healthcare Data Analysis Class"""
+    
+    def __init__(self, base_path):
+        self.base_path = Path(base_path)
+        self.data_2020 = None
+        self.data_2021 = None
+        self.data_2022 = None
+        self.combined_data = None
+        
+    def load_data(self):
+        """Load three years of data"""
+        print("Loading data...")
+        
+        self.data_2020 = pd.read_csv(self.base_path / '2020' / 'CostReporthha_Final_20.csv', low_memory=False)
+        self.data_2021 = pd.read_csv(self.base_path / '2021' / 'CostReporthha_Final_21.csv', low_memory=False)
+        self.data_2022 = pd.read_csv(self.base_path / '2022' / 'CostReporthha_Final_22.csv', low_memory=False)
+        
+        # Add year identifier
+        self.data_2020['Year'] = 2020
+        self.data_2021['Year'] = 2021
+        self.data_2022['Year'] = 2022
+        
+        # Combine data
+        self.combined_data = pd.concat([self.data_2020, self.data_2021, self.data_2022], ignore_index=True)
+        
+        print(f"2020 data: {len(self.data_2020)} records")
+        print(f"2021 data: {len(self.data_2021)} records")
+        print(f"2022 data: {len(self.data_2022)} records")
+        print(f"Total: {len(self.combined_data)} records")
+        
+        return self.combined_data
+    
+    def basic_statistics(self):
+        """Basic Statistical Analysis"""
+        print("\n" + "="*80)
+        print("Basic Statistical Analysis")
+        print("="*80)
+        
+        # Statistics by year
+        year_stats = self.combined_data.groupby('Year').agg({
+            'Provider CCN': 'count',
+            'Total Cost': ['sum', 'mean', 'median'],
+            'Total, Medicare Title XVIII Visits': ['sum', 'mean'],
+            'Net Income or Loss for the period (line 18 plus line 32)': ['sum', 'mean']
+        })
+        
+        print("\nAnnual Overview:")
+        print(year_stats)
+        
+        # Statistics by state
+        state_stats = self.combined_data.groupby('State Code')['Provider CCN'].count().sort_values(ascending=False).head(10)
+        print("\nTOP10 States by Number of Institutions:")
+        print(state_stats)
+        
+        # Statistics by control type
+        control_stats = self.combined_data.groupby('Type of Control')['Provider CCN'].count().sort_values(ascending=False)
+        print("\nDistribution by Control Type:")
+        print(control_stats)
+        
+        return year_stats, state_stats, control_stats
+    
+    def cost_analysis(self):
+        """Cost Analysis"""
+        print("\n" + "="*80)
+        print("Cost Structure Analysis")
+        print("="*80)
+        
+        # Select valid data
+        cost_data = self.combined_data[self.combined_data['Total Cost'] > 0].copy()
+        
+        # Calculate cost components
+        cost_components = {
+            'Nursing Care (RN)': 'Skilled Nursing Care-RN, Cost',
+            'Physical Therapy': 'Physical Therapy, Cost',
+            'Occupational Therapy': 'Occupational Therapy, Cost',
+            'Speech Therapy': 'Speech-Language-Path, Cost',
+            'Medical Social Service': 'Medical Social Service, Cost',
+            'Home Health Aide': 'Home Health Aide, Cost'
+        }
+        
+        # Calculate average cost composition
+        avg_costs = {}
+        for name, col in cost_components.items():
+            if col in cost_data.columns:
+                avg_costs[name] = cost_data[col].mean()
+        
+        print("\nAverage Cost by Service Type:")
+        for name, value in sorted(avg_costs.items(), key=lambda x: x[1], reverse=True):
+            print(f"{name}: ${value:,.2f}")
+        
+        # 按年份分析成本趋势
+        yearly_costs = cost_data.groupby('Year')[list(cost_components.values())].mean()
+        
+        return cost_data, avg_costs, yearly_costs
+    
+    def visit_analysis(self):
+        """Visit Volume Analysis"""
+        print("\n" + "="*80)
+        print("Visit Volume Analysis")
+        print("="*80)
+        
+        # Medicare visit volume analysis
+        visit_data = self.combined_data[self.combined_data['Total, Medicare Title XVIII Visits'] > 0].copy()
+        
+        # Statistics by year
+        yearly_visits = visit_data.groupby('Year').agg({
+            'Total, Medicare Title XVIII Visits': ['sum', 'mean', 'median'],
+            'Total, Medicaid Title XIX Visits': ['sum', 'mean'],
+            'Total, Other Visits': ['sum', 'mean']
+        })
+        
+        print("\nAnnual Visit Volume Statistics:")
+        print(yearly_visits)
+        
+        # Relationship between visits and costs
+        visit_data['Cost_Per_Visit'] = visit_data['Total Cost'] / visit_data['Total, Medicare Title XVIII Visits']
+        avg_cost_per_visit = visit_data.groupby('Year')['Cost_Per_Visit'].mean()
+        
+        print("\nAverage Cost Per Visit:")
+        print(avg_cost_per_visit)
+        
+        return visit_data, yearly_visits
+    
+    def geographic_analysis(self):
+        """Geographic Distribution Analysis"""
+        print("\n" + "="*80)
+        print("Geographic Distribution Analysis")
+        print("="*80)
+        
+        # Statistics by state
+        state_analysis = self.combined_data.groupby('State Code').agg({
+            'Provider CCN': 'count',
+            'Total Cost': 'sum',
+            'Total, Medicare Title XVIII Visits': 'sum',
+            'Net Income or Loss for the period (line 18 plus line 32)': 'sum'
+        }).sort_values('Total Cost', ascending=False).head(15)
+        
+        state_analysis.columns = ['Institution Count', 'Total Cost', 'Medicare Visits', 'Net Income']
+        
+        print("\nTOP15 State Statistics:")
+        print(state_analysis)
+        
+        return state_analysis
+    
+    def profitability_analysis(self):
+        """Profitability Analysis"""
+        print("\n" + "="*80)
+        print("Profitability Analysis")
+        print("="*80)
+        
+        # Filter records with financial data
+        financial_data = self.combined_data[
+            (self.combined_data['Total Cost'] > 0) & 
+            (self.combined_data['Net Patient Revenues (line 1 minus line 2) Total'].notna())
+        ].copy()
+        
+        # Calculate profit margin
+        financial_data['Profit_Margin'] = (
+            financial_data['Net Income or Loss for the period (line 18 plus line 32)'] / 
+            financial_data['Net Patient Revenues (line 1 minus line 2) Total'] * 100
+        )
+        
+        # Statistics by year
+        yearly_profit = financial_data.groupby('Year').agg({
+            'Net Income or Loss for the period (line 18 plus line 32)': ['mean', 'median'],
+            'Profit_Margin': ['mean', 'median'],
+            'Net Patient Revenues (line 1 minus line 2) Total': ['sum', 'mean']
+        })
+        
+        print("\nAnnual Profitability:")
+        print(yearly_profit)
+        
+        # Profitable vs Loss-making institutions
+        profitable = financial_data[financial_data['Net Income or Loss for the period (line 18 plus line 32)'] > 0]
+        unprofitable = financial_data[financial_data['Net Income or Loss for the period (line 18 plus line 32)'] < 0]
+        
+        print(f"\nProfitable institutions: {len(profitable)} ({len(profitable)/len(financial_data)*100:.1f}%)")
+        print(f"Loss-making institutions: {len(unprofitable)} ({len(unprofitable)/len(financial_data)*100:.1f}%)")
+        
+        return financial_data, yearly_profit
+    
+    def correlation_analysis(self):
+        """Correlation Analysis"""
+        print("\n" + "="*80)
+        print("Key Metrics Correlation Analysis")
+        print("="*80)
+        
+        # Select key metrics
+        key_metrics = [
+            'Total Cost',
+            'Total, Medicare Title XVIII Visits',
+            'Total Episodes-Total Visits',
+            'Net Patient Revenues (line 1 minus line 2) Total',
+            'Net Income or Loss for the period (line 18 plus line 32)',
+            'Cash on Hand and in Banks',
+            'Total Assets'
+        ]
+        
+        # Filter valid data
+        corr_data = self.combined_data[key_metrics].dropna()
+        
+        # Calculate correlation coefficient
+        correlation_matrix = corr_data.corr()
+        
+        print("\nCorrelation Coefficient Matrix:")
+        print(correlation_matrix)
+        
+        return correlation_matrix, corr_data
+    
+    def episode_analysis(self):
+        """Healthcare Episodes Analysis"""
+        print("\n" + "="*80)
+        print("Healthcare Episodes Analysis")
+        print("="*80)
+        
+        episode_data = self.combined_data[self.combined_data['Total Episodes-Total Visits'] > 0].copy()
+        
+        # Analyze different types of episodes
+        episode_types = {
+            'Full Episodes (No Outliers)': 'Full Episodes without Outliers-Total Visits',
+            'Full Episodes (With Outliers)': 'Full Episodes with Outliers-Total Visits',
+            'LUPA': 'Lupa Episodes-Total Visits',
+            'PEP': 'PEP Episodes-Total Visits'
+        }
+        
+        episode_stats = {}
+        for name, col in episode_types.items():
+            if col in episode_data.columns:
+                episode_stats[name] = episode_data[col].sum()
+        
+        print("\nTotal Volume by Episode Type:")
+        for name, value in episode_stats.items():
+            print(f"{name}: {value:,.0f}")
+        
+        # Analysis by year
+        yearly_episodes = episode_data.groupby('Year')[list(episode_types.values())].sum()
+        
+        return episode_data, episode_stats, yearly_episodes
+    
+    def visualize_all(self, output_dir='visualizations'):
+        """Generate all visualization charts"""
+        output_path = self.base_path / output_dir
+        output_path.mkdir(exist_ok=True)
+        
+        print("\n" + "="*80)
+        print("Generating visualization charts...")
+        print("="*80)
+        
+        # 1. Annual Trends Chart
+        self._plot_yearly_trends(output_path)
+        
+        # 2. Cost Structure Analysis Chart
+        self._plot_cost_structure(output_path)
+        
+        # 3. Geographic Distribution Chart
+        self._plot_geographic_distribution(output_path)
+        
+        # 4. Profitability Analysis Chart
+        self._plot_profitability(output_path)
+        
+        # 5. Correlation Heatmap
+        self._plot_correlation_heatmap(output_path)
+        
+        # 6. Visit Analysis Chart
+        self._plot_visit_analysis(output_path)
+        
+        # 7. Episodes Analysis Chart
+        self._plot_episodes_analysis(output_path)
+        
+        # 8. Institution Type Distribution Chart
+        self._plot_control_type_distribution(output_path)
+        
+        print(f"\nAll charts saved to: {output_path}")
+    
+    def _plot_yearly_trends(self, output_path):
+        """Annual Trends Chart"""
+        fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+        fig.suptitle('Home Health Agency Annual Trends Analysis (2020-2022)', fontsize=16, fontweight='bold')
+        
+        # 1. Number of Institutions Trend
+        yearly_count = self.combined_data.groupby('Year')['Provider CCN'].count()
+        axes[0, 0].plot(yearly_count.index, yearly_count.values, marker='o', linewidth=2, markersize=8)
+        axes[0, 0].set_title('Number of Institutions Trend', fontsize=12, fontweight='bold')
+        axes[0, 0].set_xlabel('Year')
+        axes[0, 0].set_ylabel('Number of Institutions')
+        axes[0, 0].grid(True, alpha=0.3)
+        for i, v in enumerate(yearly_count.values):
+            axes[0, 0].text(yearly_count.index[i], v, f'{v:,}', ha='center', va='bottom')
+        
+        # 2. Total Cost Trend
+        cost_data = self.combined_data[self.combined_data['Total Cost'] > 0]
+        yearly_cost = cost_data.groupby('Year')['Total Cost'].sum() / 1e9
+        axes[0, 1].bar(yearly_cost.index, yearly_cost.values, color=['#FF6B6B', '#4ECDC4', '#45B7D1'])
+        axes[0, 1].set_title('Annual Total Cost Trend', fontsize=12, fontweight='bold')
+        axes[0, 1].set_xlabel('Year')
+        axes[0, 1].set_ylabel('Total Cost (Billion USD)')
+        for i, v in enumerate(yearly_cost.values):
+            axes[0, 1].text(yearly_cost.index[i], v, f'${v:.2f}B', ha='center', va='bottom')
+        
+        # 3. Medicare Visits Trend
+        visit_data = self.combined_data[self.combined_data['Total, Medicare Title XVIII Visits'] > 0]
+        yearly_visits = visit_data.groupby('Year')['Total, Medicare Title XVIII Visits'].sum() / 1e6
+        axes[1, 0].plot(yearly_visits.index, yearly_visits.values, marker='s', linewidth=2, 
+                       markersize=8, color='#F38181')
+        axes[1, 0].set_title('Medicare Visits Trend', fontsize=12, fontweight='bold')
+        axes[1, 0].set_xlabel('Year')
+        axes[1, 0].set_ylabel('Visits (Millions)')
+        axes[1, 0].grid(True, alpha=0.3)
+        for i, v in enumerate(yearly_visits.values):
+            axes[1, 0].text(yearly_visits.index[i], v, f'{v:.2f}M', ha='center', va='bottom')
+        
+        # 4. Average Cost Per Visit Trend
+        visit_data['Cost_Per_Visit'] = visit_data['Total Cost'] / visit_data['Total, Medicare Title XVIII Visits']
+        avg_cost_per_visit = visit_data.groupby('Year')['Cost_Per_Visit'].mean()
+        axes[1, 1].bar(avg_cost_per_visit.index, avg_cost_per_visit.values, 
+                      color=['#95E1D3', '#F38181', '#EAFFD0'])
+        axes[1, 1].set_title('Average Cost Per Visit Trend', fontsize=12, fontweight='bold')
+        axes[1, 1].set_xlabel('Year')
+        axes[1, 1].set_ylabel('Average Cost (USD)')
+        for i, v in enumerate(avg_cost_per_visit.values):
+            axes[1, 1].text(avg_cost_per_visit.index[i], v, f'${v:.2f}', ha='center', va='bottom')
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '1_Annual_Trends_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Annual Trends Analysis chart generated")
+    
+    def _plot_cost_structure(self, output_path):
+        """Cost Structure Chart"""
+        cost_data = self.combined_data[self.combined_data['Total Cost'] > 0].copy()
+        
+        fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+        fig.suptitle('Cost Structure Analysis', fontsize=16, fontweight='bold')
+        
+        # Cost Components
+        cost_components = {
+            'Nursing Care (RN)': 'Skilled Nursing Care-RN, Cost',
+            'Physical Therapy': 'Physical Therapy, Cost',
+            'Occupational Therapy': 'Occupational Therapy, Cost',
+            'Speech Therapy': 'Speech-Language-Path, Cost',
+            'Medical Social Service': 'Medical Social Service, Cost',
+            'Home Health Aide': 'Home Health Aide, Cost'
+        }
+        
+        # 1. Pie Chart - Average Cost Composition
+        avg_costs = []
+        labels = []
+        for name, col in cost_components.items():
+            if col in cost_data.columns:
+                avg_cost = cost_data[col].mean()
+                if avg_cost > 0:
+                    avg_costs.append(avg_cost)
+                    labels.append(name)
+        
+        colors = plt.cm.Set3(range(len(avg_costs)))
+        axes[0].pie(avg_costs, labels=labels, autopct='%1.1f%%', startangle=90, colors=colors)
+        axes[0].set_title('Average Cost Distribution by Service Type', fontsize=12, fontweight='bold')
+        
+        # 2. Annual Cost Composition Comparison
+        yearly_costs = cost_data.groupby('Year')[list(cost_components.values())].mean()
+        yearly_costs.columns = list(cost_components.keys())
+        yearly_costs.plot(kind='bar', ax=axes[1], width=0.8)
+        axes[1].set_title('Annual Average Cost Comparison by Service', fontsize=12, fontweight='bold')
+        axes[1].set_xlabel('Year')
+        axes[1].set_ylabel('Average Cost (USD)')
+        axes[1].legend(bbox_to_anchor=(1.05, 1), loc='upper left')
+        axes[1].tick_params(axis='x', rotation=0)
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '2_Cost_Structure_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Cost Structure Analysis chart generated")
+    
+    def _plot_geographic_distribution(self, output_path):
+        """Geographic Distribution Chart"""
+        fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+        fig.suptitle('Geographic Distribution Analysis', fontsize=16, fontweight='bold')
+        
+        # 1. TOP15 States - Number of Institutions
+        state_count = self.combined_data.groupby('State Code')['Provider CCN'].count().sort_values(ascending=False).head(15)
+        axes[0, 0].barh(range(len(state_count)), state_count.values, color='skyblue')
+        axes[0, 0].set_yticks(range(len(state_count)))
+        axes[0, 0].set_yticklabels(state_count.index)
+        axes[0, 0].set_xlabel('Number of Institutions')
+        axes[0, 0].set_title('TOP15 States by Number of Institutions', fontsize=12, fontweight='bold')
+        axes[0, 0].invert_yaxis()
+        
+        # 2. TOP15 States - Total Cost
+        cost_data = self.combined_data[self.combined_data['Total Cost'] > 0]
+        state_cost = cost_data.groupby('State Code')['Total Cost'].sum().sort_values(ascending=False).head(15) / 1e9
+        axes[0, 1].barh(range(len(state_cost)), state_cost.values, color='coral')
+        axes[0, 1].set_yticks(range(len(state_cost)))
+        axes[0, 1].set_yticklabels(state_cost.index)
+        axes[0, 1].set_xlabel('Total Cost (Billion USD)')
+        axes[0, 1].set_title('TOP15 States by Total Cost', fontsize=12, fontweight='bold')
+        axes[0, 1].invert_yaxis()
+        
+        # 3. TOP15 States - Medicare Visits
+        visit_data = self.combined_data[self.combined_data['Total, Medicare Title XVIII Visits'] > 0]
+        state_visits = visit_data.groupby('State Code')['Total, Medicare Title XVIII Visits'].sum().sort_values(ascending=False).head(15) / 1e6
+        axes[1, 0].barh(range(len(state_visits)), state_visits.values, color='lightgreen')
+        axes[1, 0].set_yticks(range(len(state_visits)))
+        axes[1, 0].set_yticklabels(state_visits.index)
+        axes[1, 0].set_xlabel('Visits (Millions)')
+        axes[1, 0].set_title('TOP15 States by Medicare Visits', fontsize=12, fontweight='bold')
+        axes[1, 0].invert_yaxis()
+        
+        # 4. Annual Change in Number of Institutions (TOP10 States)
+        top_states = state_count.head(10).index
+        yearly_state = self.combined_data[self.combined_data['State Code'].isin(top_states)].groupby(['Year', 'State Code'])['Provider CCN'].count().unstack()
+        yearly_state.plot(kind='line', ax=axes[1, 1], marker='o')
+        axes[1, 1].set_title('Annual Change in Institutions (TOP10 States)', fontsize=12, fontweight='bold')
+        axes[1, 1].set_xlabel('Year')
+        axes[1, 1].set_ylabel('Number of Institutions')
+        axes[1, 1].legend(bbox_to_anchor=(1.05, 1), loc='upper left', ncol=2)
+        axes[1, 1].grid(True, alpha=0.3)
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '3_Geographic_Distribution_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Geographic Distribution Analysis chart generated")
+    
+    def _plot_profitability(self, output_path):
+        """Profitability Chart"""
+        financial_data = self.combined_data[
+            (self.combined_data['Total Cost'] > 0) & 
+            (self.combined_data['Net Patient Revenues (line 1 minus line 2) Total'].notna()) &
+            (self.combined_data['Net Income or Loss for the period (line 18 plus line 32)'].notna())
+        ].copy()
+        
+        fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+        fig.suptitle('Profitability Analysis', fontsize=16, fontweight='bold')
+        
+        # 1. Annual Net Income Trend
+        yearly_income = financial_data.groupby('Year')['Net Income or Loss for the period (line 18 plus line 32)'].sum() / 1e9
+        axes[0, 0].bar(yearly_income.index, yearly_income.values, 
+                      color=['red' if x < 0 else 'green' for x in yearly_income.values])
+        axes[0, 0].axhline(y=0, color='black', linestyle='-', linewidth=0.5)
+        axes[0, 0].set_title('Annual Total Net Income', fontsize=12, fontweight='bold')
+        axes[0, 0].set_xlabel('Year')
+        axes[0, 0].set_ylabel('Net Income (Billion USD)')
+        for i, v in enumerate(yearly_income.values):
+            axes[0, 0].text(yearly_income.index[i], v, f'${v:.2f}B', ha='center', 
+                          va='bottom' if v > 0 else 'top')
+        
+        # 2. Profitable vs Loss-Making Institutions Ratio
+        profit_status = financial_data.copy()
+        profit_status['Status'] = profit_status['Net Income or Loss for the period (line 18 plus line 32)'].apply(
+            lambda x: 'Profitable' if x > 0 else 'Loss'
+        )
+        status_counts = profit_status.groupby(['Year', 'Status'])['Provider CCN'].count().unstack(fill_value=0)
+        status_pct = status_counts.div(status_counts.sum(axis=1), axis=0) * 100
+        status_pct.plot(kind='bar', stacked=True, ax=axes[0, 1], color=['#FF6B6B', '#4ECDC4'])
+        axes[0, 1].set_title('Annual Profitable/Loss Institutions Ratio', fontsize=12, fontweight='bold')
+        axes[0, 1].set_xlabel('Year')
+        axes[0, 1].set_ylabel('Percentage (%)')
+        axes[0, 1].legend(title='Status')
+        axes[0, 1].tick_params(axis='x', rotation=0)
+        
+        # 3. Profit Distribution Box Plot
+        profit_by_year = [financial_data[financial_data['Year'] == year]['Net Income or Loss for the period (line 18 plus line 32)'].dropna() / 1e6 
+                         for year in [2020, 2021, 2022]]
+        bp = axes[1, 0].boxplot(profit_by_year, labels=['2020', '2021', '2022'], patch_artist=True)
+        for patch, color in zip(bp['boxes'], ['#FFB6C1', '#87CEEB', '#98FB98']):
+            patch.set_facecolor(color)
+        axes[1, 0].axhline(y=0, color='red', linestyle='--', linewidth=1, alpha=0.7)
+        axes[1, 0].set_title('Annual Profit Distribution (Box Plot)', fontsize=12, fontweight='bold')
+        axes[1, 0].set_xlabel('Year')
+        axes[1, 0].set_ylabel('Net Income (Million USD)')
+        axes[1, 0].grid(True, alpha=0.3)
+        
+        # 4. Revenue vs Cost Scatter Plot (Sampled)
+        sample_data = financial_data.sample(min(1000, len(financial_data)))
+        scatter = axes[1, 1].scatter(
+            sample_data['Net Patient Revenues (line 1 minus line 2) Total'] / 1e6,
+            sample_data['Total Cost'] / 1e6,
+            c=sample_data['Year'],
+            cmap='viridis',
+            alpha=0.6,
+            s=50
+        )
+        axes[1, 1].plot([0, sample_data['Net Patient Revenues (line 1 minus line 2) Total'].max() / 1e6],
+                       [0, sample_data['Net Patient Revenues (line 1 minus line 2) Total'].max() / 1e6],
+                       'r--', alpha=0.5, label='Break-even Line')
+        axes[1, 1].set_title('Net Patient Revenue vs Total Cost', fontsize=12, fontweight='bold')
+        axes[1, 1].set_xlabel('Net Patient Revenue (Million USD)')
+        axes[1, 1].set_ylabel('Total Cost (Million USD)')
+        axes[1, 1].legend()
+        plt.colorbar(scatter, ax=axes[1, 1], label='Year')
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '4_Profitability_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Profitability Analysis chart generated")
+    
+    def _plot_correlation_heatmap(self, output_path):
+        """Correlation Heatmap"""
+        key_metrics = [
+            'Total Cost',
+            'Total, Medicare Title XVIII Visits',
+            'Total Episodes-Total Visits',
+            'Net Patient Revenues (line 1 minus line 2) Total',
+            'Net Income or Loss for the period (line 18 plus line 32)',
+            'Cash on Hand and in Banks',
+            'Total Assets'
+        ]
+        
+        corr_data = self.combined_data[key_metrics].dropna()
+        correlation_matrix = corr_data.corr()
+        
+        # English labels
+        labels = ['Total Cost', 'Medicare Visits', 'Total Episodes', 
+                 'Net Patient Revenue', 'Net Income', 'Cash Balance', 'Total Assets']
+        
+        fig, ax = plt.subplots(figsize=(12, 10))
+        sns.heatmap(correlation_matrix, annot=True, fmt='.3f', cmap='coolwarm', 
+                   center=0, square=True, linewidths=1, cbar_kws={"shrink": 0.8},
+                   xticklabels=labels, yticklabels=labels, ax=ax)
+        ax.set_title('Key Financial Metrics Correlation Heatmap', fontsize=14, fontweight='bold', pad=20)
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '5_Correlation_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Correlation Heatmap generated")
+    
+    def _plot_visit_analysis(self, output_path):
+        """Visit Analysis Chart"""
+        visit_data = self.combined_data[self.combined_data['Total, Medicare Title XVIII Visits'] > 0].copy()
+        
+        fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+        fig.suptitle('Visit Volume In-Depth Analysis', fontsize=16, fontweight='bold')
+        
+        # 1. Comparison of Different Visit Types
+        visit_types = {
+            'Medicare': 'Total, Medicare Title XVIII Visits',
+            'Medicaid': 'Total, Medicaid Title XIX Visits',
+            'Other': 'Total, Other Visits'
+        }
+        
+        yearly_visits_by_type = visit_data.groupby('Year')[[v for v in visit_types.values()]].sum() / 1e6
+        yearly_visits_by_type.columns = list(visit_types.keys())
+        yearly_visits_by_type.plot(kind='bar', ax=axes[0, 0], width=0.8)
+        axes[0, 0].set_title('Annual Visit Volume Comparison by Type', fontsize=12, fontweight='bold')
+        axes[0, 0].set_xlabel('Year')
+        axes[0, 0].set_ylabel('Visits (Millions)')
+        axes[0, 0].legend(title='Type')
+        axes[0, 0].tick_params(axis='x', rotation=0)
+        
+        # 2. Visit Volume by Service Type
+        service_types = {
+            'Nursing (RN)': 'Skilled Nursing Care-RN, Medicare Title XVIII Visits',
+            'Physical Therapy': 'Physical Therapy, Medicare Title XVIII Visits',
+            'Occupational Therapy': 'Occupational Therapy, Medicare Title XVIII Visits',
+            'Speech Therapy': 'Speech-Language-Path, Medicare Title XVIII Visits',
+            'Home Health Aide': 'Home Health Aide, Medicare Title XVIII Visits'
+        }
+        
+        service_visits = []
+        service_labels = []
+        for name, col in service_types.items():
+            if col in visit_data.columns:
+                total = visit_data[col].sum()
+                if total > 0:
+                    service_visits.append(total / 1e6)
+                    service_labels.append(name)
+        
+        axes[0, 1].bar(range(len(service_visits)), service_visits, color=plt.cm.Pastel1(range(len(service_visits))))
+        axes[0, 1].set_xticks(range(len(service_visits)))
+        axes[0, 1].set_xticklabels(service_labels, rotation=45, ha='right')
+        axes[0, 1].set_title('Medicare Visits by Service Type', fontsize=12, fontweight='bold')
+        axes[0, 1].set_ylabel('Visits (Millions)')
+        for i, v in enumerate(service_visits):
+            axes[0, 1].text(i, v, f'{v:.2f}M', ha='center', va='bottom')
+        
+        # 3. Visit Volume Distribution Histogram
+        visit_dist = visit_data['Total, Medicare Title XVIII Visits']
+        axes[1, 0].hist(visit_dist[visit_dist < visit_dist.quantile(0.95)], bins=50, 
+                       color='steelblue', edgecolor='black', alpha=0.7)
+        axes[1, 0].set_title('Medicare Visit Volume Distribution (95th Percentile)', fontsize=12, fontweight='bold')
+        axes[1, 0].set_xlabel('Visit Volume')
+        axes[1, 0].set_ylabel('Number of Institutions')
+        axes[1, 0].grid(True, alpha=0.3)
+        
+        # 4. Patient Count vs Visit Volume
+        patient_data = visit_data[visit_data['Skilled Nursing Care-RN, Medicare Title XVIII Patient Census'] > 0].copy()
+        sample = patient_data.sample(min(500, len(patient_data)))
+        axes[1, 1].scatter(
+            sample['Skilled Nursing Care-RN, Medicare Title XVIII Patient Census'],
+            sample['Skilled Nursing Care-RN, Medicare Title XVIII Visits'],
+            alpha=0.5, s=30, c=sample['Year'], cmap='viridis'
+        )
+        axes[1, 1].set_title('Patient Count vs Nursing Visits', fontsize=12, fontweight='bold')
+        axes[1, 1].set_xlabel('Number of Patients')
+        axes[1, 1].set_ylabel('Number of Visits')
+        axes[1, 1].grid(True, alpha=0.3)
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '6_Visit_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Visit Analysis chart generated")
+    
+    def _plot_episodes_analysis(self, output_path):
+        """Episodes Analysis Chart"""
+        episode_data = self.combined_data[self.combined_data['Total Episodes-Total Visits'] > 0].copy()
+        
+        fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+        fig.suptitle('Healthcare Episodes Analysis', fontsize=16, fontweight='bold')
+        
+        episode_types = {
+            'Full Episodes (No Outliers)': 'Full Episodes without Outliers-Total Visits',
+            'Full Episodes (With Outliers)': 'Full Episodes with Outliers-Total Visits',
+            'LUPA': 'Lupa Episodes-Total Visits',
+            'PEP': 'PEP Episodes-Total Visits'
+        }
+        
+        # 1. Total Episodes by Type
+        episode_totals = []
+        episode_labels = []
+        for name, col in episode_types.items():
+            if col in episode_data.columns:
+                total = episode_data[col].sum()
+                episode_totals.append(total)
+                episode_labels.append(name)
+        
+        colors = ['#FF9999', '#66B2FF', '#99FF99', '#FFD700']
+        axes[0, 0].pie(episode_totals, labels=episode_labels, autopct='%1.1f%%', 
+                      startangle=90, colors=colors)
+        axes[0, 0].set_title('Episode Type Distribution', fontsize=12, fontweight='bold')
+        
+        # 2. Annual Episodes Trend
+        yearly_episodes = episode_data.groupby('Year')[list(episode_types.values())].sum()
+        yearly_episodes.columns = list(episode_types.keys())
+        yearly_episodes.plot(kind='line', ax=axes[0, 1], marker='o', linewidth=2)
+        axes[0, 1].set_title('Annual Episodes Trend by Type', fontsize=12, fontweight='bold')
+        axes[0, 1].set_xlabel('Year')
+        axes[0, 1].set_ylabel('Number of Episodes')
+        axes[0, 1].legend(title='Type')
+        axes[0, 1].grid(True, alpha=0.3)
+        
+        # 3. Total Charges by Episode Type
+        charge_types = {
+            'Full Episodes (No Outliers)': 'Full Episodes without Outliers-Total Charges',
+            'Full Episodes (With Outliers)': 'Full Episodes with Outliers-Total Charges',
+            'LUPA': 'Lupa Episodes-Total Charges',
+            'PEP': 'PEP Episodes-Total Charges'
+        }
+        
+        charge_totals = []
+        charge_labels = []
+        for name, col in charge_types.items():
+            if col in episode_data.columns:
+                total = episode_data[col].sum() / 1e9
+                if total > 0:
+                    charge_totals.append(total)
+                    charge_labels.append(name)
+        
+        axes[1, 0].bar(range(len(charge_totals)), charge_totals, color=colors[:len(charge_totals)])
+        axes[1, 0].set_xticks(range(len(charge_totals)))
+        axes[1, 0].set_xticklabels(charge_labels, rotation=45, ha='right')
+        axes[1, 0].set_title('Total Charges by Episode Type', fontsize=12, fontweight='bold')
+        axes[1, 0].set_ylabel('Total Charges (Billion USD)')
+        for i, v in enumerate(charge_totals):
+            axes[1, 0].text(i, v, f'${v:.2f}B', ha='center', va='bottom')
+        
+        # 4. Average Charge per Episode
+        avg_charges = []
+        avg_labels = []
+        for (e_name, e_col), (c_name, c_col) in zip(episode_types.items(), charge_types.items()):
+            if e_col in episode_data.columns and c_col in episode_data.columns:
+                valid_data = episode_data[(episode_data[e_col] > 0) & (episode_data[c_col] > 0)]
+                if len(valid_data) > 0:
+                    avg_charge = (valid_data[c_col].sum() / valid_data[e_col].sum())
+                    avg_charges.append(avg_charge)
+                    avg_labels.append(e_name)
+        
+        axes[1, 1].barh(range(len(avg_charges)), avg_charges, color=colors[:len(avg_charges)])
+        axes[1, 1].set_yticks(range(len(avg_charges)))
+        axes[1, 1].set_yticklabels(avg_labels)
+        axes[1, 1].set_title('Average Charge per Episode', fontsize=12, fontweight='bold')
+        axes[1, 1].set_xlabel('Average Charge (USD)')
+        axes[1, 1].invert_yaxis()
+        for i, v in enumerate(avg_charges):
+            axes[1, 1].text(v, i, f'${v:,.0f}', va='center')
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '7_Episodes_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Episodes Analysis chart generated")
+    
+    def _plot_control_type_distribution(self, output_path):
+        """Control Type Distribution Chart"""
+        fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+        fig.suptitle('Institution Control Type Analysis', fontsize=16, fontweight='bold')
+        
+        # Control type mapping
+        control_type_map = {
+            '2': 'Government',
+            '3': 'Non-Profit',
+            '4': 'For-Profit (Individual)',
+            '5': 'For-Profit (Corporation)',
+            '6': 'For-Profit (Partnership)',
+            '9': 'Other'
+        }
+        
+        control_data = self.combined_data.copy()
+        control_data['Control_Type_Name'] = control_data['Type of Control'].astype(str).map(
+            lambda x: control_type_map.get(x, 'Unknown')
+        )
+        
+        # 1. Institution Type Distribution Pie Chart
+        type_counts = control_data['Control_Type_Name'].value_counts()
+        axes[0, 0].pie(type_counts.values, labels=type_counts.index, autopct='%1.1f%%', 
+                      startangle=90)
+        axes[0, 0].set_title('Institution Control Type Distribution', fontsize=12, fontweight='bold')
+        
+        # 2. Annual Count by Type
+        yearly_type = control_data.groupby(['Year', 'Control_Type_Name'])['Provider CCN'].count().unstack(fill_value=0)
+        yearly_type.plot(kind='bar', ax=axes[0, 1], width=0.8)
+        axes[0, 1].set_title('Annual Institution Count by Type', fontsize=12, fontweight='bold')
+        axes[0, 1].set_xlabel('Year')
+        axes[0, 1].set_ylabel('Number of Institutions')
+        axes[0, 1].legend(title='Type', bbox_to_anchor=(1.05, 1), loc='upper left')
+        axes[0, 1].tick_params(axis='x', rotation=0)
+        
+        # 3. Average Total Cost by Type
+        cost_by_type = control_data[control_data['Total Cost'] > 0].groupby('Control_Type_Name')['Total Cost'].mean() / 1e6
+        cost_by_type = cost_by_type.sort_values(ascending=False)
+        axes[1, 0].barh(range(len(cost_by_type)), cost_by_type.values, color='lightcoral')
+        axes[1, 0].set_yticks(range(len(cost_by_type)))
+        axes[1, 0].set_yticklabels(cost_by_type.index)
+        axes[1, 0].set_title('Average Total Cost by Institution Type', fontsize=12, fontweight='bold')
+        axes[1, 0].set_xlabel('Average Total Cost (Million USD)')
+        axes[1, 0].invert_yaxis()
+        for i, v in enumerate(cost_by_type.values):
+            axes[1, 0].text(v, i, f'${v:.2f}M', va='center')
+        
+        # 4. Average Net Income by Type
+        income_by_type = control_data[
+            control_data['Net Income or Loss for the period (line 18 plus line 32)'].notna()
+        ].groupby('Control_Type_Name')['Net Income or Loss for the period (line 18 plus line 32)'].mean() / 1e6
+        income_by_type = income_by_type.sort_values(ascending=False)
+        colors_income = ['green' if x > 0 else 'red' for x in income_by_type.values]
+        axes[1, 1].barh(range(len(income_by_type)), income_by_type.values, color=colors_income)
+        axes[1, 1].set_yticks(range(len(income_by_type)))
+        axes[1, 1].set_yticklabels(income_by_type.index)
+        axes[1, 1].axvline(x=0, color='black', linestyle='-', linewidth=0.5)
+        axes[1, 1].set_title('Average Net Income by Institution Type', fontsize=12, fontweight='bold')
+        axes[1, 1].set_xlabel('Average Net Income (Million USD)')
+        axes[1, 1].invert_yaxis()
+        for i, v in enumerate(income_by_type.values):
+            axes[1, 1].text(v, i, f'${v:.2f}M', va='center', 
+                          ha='left' if v > 0 else 'right')
+        
+        plt.tight_layout()
+        plt.savefig(output_path / '8_Institution_Type_Analysis.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        print("✓ Institution Type Analysis chart generated")
+    
+    def generate_summary_report(self, output_path='visualizations'):
+        """生成汇总报告"""
+        report_path = self.base_path / output_path / 'analysis_summary.txt'
+        
+        with open(report_path, 'w', encoding='utf-8') as f:
+            f.write("="*80 + "\n")
+            f.write("家庭医疗机构成本报告数据分析汇总\n")
+            f.write("分析时间: 2020-2022\n")
+            f.write("="*80 + "\n\n")
+            
+            # 数据概览
+            f.write("一、数据概览\n")
+            f.write("-"*80 + "\n")
+            f.write(f"总记录数: {len(self.combined_data):,}\n")
+            f.write(f"2020年: {len(self.data_2020):,} 条\n")
+            f.write(f"2021年: {len(self.data_2021):,} 条\n")
+            f.write(f"2022年: {len(self.data_2022):,} 条\n")
+            f.write(f"涉及州数: {self.combined_data['State Code'].nunique()}\n")
+            f.write(f"机构总数: {self.combined_data['Provider CCN'].nunique():,}\n\n")
+            
+            # 成本分析
+            cost_data = self.combined_data[self.combined_data['Total Cost'] > 0]
+            f.write("二、成本分析\n")
+            f.write("-"*80 + "\n")
+            f.write(f"三年总成本: ${cost_data['Total Cost'].sum()/1e9:.2f} 十亿美元\n")
+            f.write(f"平均成本: ${cost_data['Total Cost'].mean():,.2f}\n")
+            f.write(f"成本中位数: ${cost_data['Total Cost'].median():,.2f}\n\n")
+            
+            # 访问量分析
+            visit_data = self.combined_data[self.combined_data['Total, Medicare Title XVIII Visits'] > 0]
+            f.write("三、访问量分析\n")
+            f.write("-"*80 + "\n")
+            f.write(f"Medicare总访问量: {visit_data['Total, Medicare Title XVIII Visits'].sum()/1e6:.2f} 百万次\n")
+            f.write(f"平均每机构访问量: {visit_data['Total, Medicare Title XVIII Visits'].mean():,.0f} 次\n")
+            f.write(f"每次访问平均成本: ${(cost_data['Total Cost'].sum() / visit_data['Total, Medicare Title XVIII Visits'].sum()):.2f}\n\n")
+            
+            # 盈利分析
+            financial_data = self.combined_data[
+                self.combined_data['Net Income or Loss for the period (line 18 plus line 32)'].notna()
+            ]
+            profitable = financial_data[financial_data['Net Income or Loss for the period (line 18 plus line 32)'] > 0]
+            f.write("四、盈利分析\n")
+            f.write("-"*80 + "\n")
+            f.write(f"盈利机构: {len(profitable):,} ({len(profitable)/len(financial_data)*100:.1f}%)\n")
+            f.write(f"亏损机构: {len(financial_data) - len(profitable):,} ({(len(financial_data) - len(profitable))/len(financial_data)*100:.1f}%)\n")
+            f.write(f"平均净收益: ${financial_data['Net Income or Loss for the period (line 18 plus line 32)'].mean():,.2f}\n\n")
+            
+            # TOP州
+            f.write("五、TOP10州 (按机构数量)\n")
+            f.write("-"*80 + "\n")
+            top_states = self.combined_data.groupby('State Code')['Provider CCN'].count().sort_values(ascending=False).head(10)
+            for i, (state, count) in enumerate(top_states.items(), 1):
+                f.write(f"{i:2d}. {state}: {count:,} 个机构\n")
+            
+            f.write("\n" + "="*80 + "\n")
+            f.write("分析完成！详细图表请查看可视化文件。\n")
+            f.write("="*80 + "\n")
+        
+        print(f"\n✓ Summary report saved to: {report_path}")
+
+
+def main():
+    """Main Function"""
+    print("="*80)
+    print("Home Health Agency Cost Report - Advanced Data Analysis System")
+    print("="*80)
+    
+    # Initialize analyzer - use script's directory
+    script_dir = Path(__file__).parent
+    base_path = script_dir / 'Home Health Agency Cost Report'
+    analyzer = HealthcareAnalysis(base_path)
+    
+    # Load data
+    analyzer.load_data()
+    
+    # Perform analysis
+    print("\nStarting data analysis...")
+    analyzer.basic_statistics()
+    analyzer.cost_analysis()
+    analyzer.visit_analysis()
+    analyzer.geographic_analysis()
+    analyzer.profitability_analysis()
+    analyzer.correlation_analysis()
+    analyzer.episode_analysis()
+    
+    # Generate visualizations
+    print("\nGenerating visualization charts...")
+    analyzer.visualize_all()
+    
+    # Generate summary report
+    analyzer.generate_summary_report()
+    
+    print("\n" + "="*80)
+    print("All analysis completed!")
+    print("="*80)
+
+
+if __name__ == "__main__":
+    main()

@@ -66,6 +66,293 @@ class HealthcareAnalysis:
         
         return self.combined_data
     
+    def clean_data(self):
+        """Clean data by removing rows with too many missing values and imputing remaining gaps"""
+        print("\n" + "="*80)
+        print("Data Cleaning Process")
+        print("="*80)
+        
+        original_rows = len(self.combined_data)
+        print(f"Original records: {original_rows:,}")
+        
+        # ===== 数据质量评估 - 清洗前 =====
+        print("\n" + "-"*80)
+        print("DATA QUALITY METRICS - BEFORE CLEANING")
+        print("-"*80)
+        
+        # 计算清洗前的质量指标
+        total_columns = len(self.combined_data.columns)
+        total_cells = original_rows * total_columns
+        
+        # 1. 整体缺失率
+        total_missing_before = self.combined_data.isnull().sum().sum()
+        missing_rate_before = (total_missing_before / total_cells) * 100
+        
+        # 2. 数据完整性（非缺失率）
+        completeness_before = 100 - missing_rate_before
+        
+        # 3. 每列平均缺失率
+        column_missing_before = self.combined_data.isnull().mean() * 100
+        avg_column_missing_before = column_missing_before.mean()
+        
+        # 4. 完全空行数量
+        completely_empty_rows_before = (self.combined_data.isnull().sum(axis=1) == total_columns).sum()
+        
+        # 5. 关键列缺失情况
+        key_columns = ['Total Cost', 'Total, Medicare Title XVIII Visits', 
+                      'Net Income or Loss for the period (line 18 plus line 32)', 'State Code']
+        key_columns_available = [col for col in key_columns if col in self.combined_data.columns]
+        key_missing_before = self.combined_data[key_columns_available].isnull().sum().sum() if key_columns_available else 0
+        key_total_cells = len(self.combined_data) * len(key_columns_available)
+        key_missing_rate_before = (key_missing_before / key_total_cells * 100) if key_total_cells > 0 else 0
+        
+        print(f"Total Records: {original_rows:,}")
+        print(f"Total Columns: {total_columns}")
+        print(f"Total Cells: {total_cells:,}")
+        print(f"\n1. Overall Missing Rate: {missing_rate_before:.2f}%")
+        print(f"2. Data Completeness: {completeness_before:.2f}%")
+        print(f"3. Average Column Missing Rate: {avg_column_missing_before:.2f}%")
+        print(f"4. Completely Empty Rows: {completely_empty_rows_before:,}")
+        print(f"5. Key Columns Missing Rate: {key_missing_rate_before:.2f}%")
+        
+        # 1. Calculate missing value percentage for each row
+        missing_per_row = self.combined_data.isnull().sum(axis=1)
+        missing_percentage = (missing_per_row / total_columns) * 100
+        
+        print(f"\nMissing Value Distribution by Row:")
+        print(f"  Rows with 0-25% missing: {(missing_percentage <= 25).sum():,}")
+        print(f"  Rows with 25-50% missing: {((missing_percentage > 25) & (missing_percentage <= 50)).sum():,}")
+        print(f"  Rows with 50-75% missing: {((missing_percentage > 50) & (missing_percentage <= 75)).sum():,}")
+        print(f"  Rows with 75-100% missing: {(missing_percentage > 75).sum():,}")
+        
+        # 2. Remove rows with more than 75% missing values
+        threshold = 75  # Remove rows with more than 75% missing values
+        rows_to_remove = missing_percentage > threshold
+        
+        if rows_to_remove.any():
+            print(f"\n✓ Removing {rows_to_remove.sum():,} rows with more than {threshold}% missing values")
+            self.combined_data = self.combined_data[~rows_to_remove].copy()
+        
+        # 3. Remove duplicate records based on Provider CCN and Year
+        duplicates = self.combined_data.duplicated(subset=['Provider CCN', 'Year'], keep='first')
+        if duplicates.any():
+            print(f"✓ Removing {duplicates.sum():,} duplicate records")
+            self.combined_data = self.combined_data[~duplicates].copy()
+        
+        # 4. Remove rows where critical columns are missing
+        critical_columns = ['Provider CCN', 'State Code']
+        available_critical_columns = [col for col in critical_columns if col in self.combined_data.columns]
+        
+        if available_critical_columns:
+            rows_with_missing_critical = self.combined_data[available_critical_columns].isnull().any(axis=1)
+            if rows_with_missing_critical.any():
+                print(f"✓ Removing {rows_with_missing_critical.sum():,} rows with missing critical information")
+                self.combined_data = self.combined_data[~rows_with_missing_critical].copy()
+        
+        # 5. Clean numeric columns - remove negative values for cost/revenue columns
+        numeric_columns_to_check = [
+            'Total Cost',
+            'Total Charges',
+            'Total, Medicare Title XVIII Visits',
+            'Total Episodes-Total Visits'
+        ]
+        
+        negative_values_count = 0
+        for col in numeric_columns_to_check:
+            if col in self.combined_data.columns:
+                # Convert to numeric, coercing errors to NaN
+                self.combined_data[col] = pd.to_numeric(self.combined_data[col], errors='coerce')
+                # Count negative values
+                negative_mask = self.combined_data[col] < 0
+                if negative_mask.any():
+                    negative_values_count += negative_mask.sum()
+                    # Set negative values to NaN (or you could remove the entire row)
+                    self.combined_data.loc[negative_mask, col] = np.nan
+        
+        if negative_values_count > 0:
+            print(f"✓ Cleaned {negative_values_count:,} negative values in numeric columns")
+        
+        # 6. Remove rows where all important financial metrics are missing
+        important_metrics = [
+            'Total Cost',
+            'Total Charges',
+            'Net Patient Revenues (line 1 minus line 2) Total',
+            'Total, Medicare Title XVIII Visits'
+        ]
+        
+        available_metrics = [col for col in important_metrics if col in self.combined_data.columns]
+        if available_metrics:
+            all_metrics_missing = self.combined_data[available_metrics].isnull().all(axis=1)
+            if all_metrics_missing.any():
+                print(f"✓ Removing {all_metrics_missing.sum():,} rows with all financial metrics missing")
+                self.combined_data = self.combined_data[~all_metrics_missing].copy()
+        
+        # 7. Clean State Code - ensure it's 2 characters
+        if 'State Code' in self.combined_data.columns:
+            self.combined_data['State Code'] = self.combined_data['State Code'].astype(str).str.strip()
+            invalid_states = ~self.combined_data['State Code'].str.match(r'^[A-Z]{2}$', na=False)
+            if invalid_states.any():
+                print(f"✓ Removing {invalid_states.sum():,} rows with invalid state codes")
+                self.combined_data = self.combined_data[~invalid_states].copy()
+        
+        # 8. Outlier Detection and Treatment using IQR method (Loose - 3.0 multiplier)
+        print(f"\n✓ Detecting and handling outliers using IQR method (multiplier=3.0)...")
+        
+        # Key columns for outlier detection
+        outlier_columns = [
+            'Total Cost',
+            'Total Charges',
+            'Total, Medicare Title XVIII Visits',
+            'Net Patient Revenues (line 1 minus line 2) Total',
+            'Total Episodes-Total Visits'
+        ]
+        
+        outlier_columns_available = [col for col in outlier_columns if col in self.combined_data.columns]
+        total_outliers_removed = 0
+        
+        outlier_details = []
+        
+        for col in outlier_columns_available:
+            col_data = self.combined_data[col].dropna()
+            
+            if len(col_data) == 0:
+                continue
+            
+            # Calculate IQR
+            Q1 = col_data.quantile(0.25)
+            Q3 = col_data.quantile(0.75)
+            IQR = Q3 - Q1
+            
+            # Define bounds with loose multiplier (3.0)
+            lower_bound = Q1 - 3.0 * IQR
+            upper_bound = Q3 + 3.0 * IQR
+            
+            # Identify outliers
+            outliers_mask = (self.combined_data[col] < lower_bound) | (self.combined_data[col] > upper_bound)
+            outlier_count = outliers_mask.sum()
+            
+            if outlier_count > 0:
+                outlier_details.append({
+                    'column': col,
+                    'count': outlier_count,
+                    'percentage': (outlier_count / len(self.combined_data)) * 100,
+                    'lower_bound': lower_bound,
+                    'upper_bound': upper_bound,
+                    'Q1': Q1,
+                    'Q3': Q3
+                })
+                
+                # Remove outliers
+                self.combined_data = self.combined_data[~outliers_mask].copy()
+                total_outliers_removed += outlier_count
+        
+        if outlier_details:
+            print(f"  Outlier detection results:")
+            for detail in outlier_details:
+                print(f"    • {detail['column']}: {detail['count']:,} outliers removed ({detail['percentage']:.2f}%)")
+                print(f"      Range: [{detail['lower_bound']:,.0f}, {detail['upper_bound']:,.0f}]")
+            print(f"  Total outlier rows affected: {total_outliers_removed:,}")
+        else:
+            print(f"  No extreme outliers detected")
+        
+        # 9. Fill remaining missing values with mean for numeric columns
+        print(f"\n✓ Filling remaining missing values with column means...")
+        numeric_columns = self.combined_data.select_dtypes(include=[np.number]).columns
+        filled_count = 0
+        
+        for col in numeric_columns:
+            missing_count = self.combined_data[col].isnull().sum()
+            if missing_count > 0:
+                # Fill with mean
+                col_mean = self.combined_data[col].mean()
+                self.combined_data[col].fillna(col_mean, inplace=True)
+                filled_count += missing_count
+        
+        print(f"  Total values filled: {filled_count:,}")
+        
+        # 10. Reset index
+        self.combined_data.reset_index(drop=True, inplace=True)
+        
+        # ===== 数据质量评估 - 清洗后 =====
+        print("\n" + "-"*80)
+        print("DATA QUALITY METRICS - AFTER CLEANING")
+        print("-"*80)
+        
+        final_rows = len(self.combined_data)
+        final_columns = len(self.combined_data.columns)
+        final_total_cells = final_rows * final_columns
+        
+        # 1. 整体缺失率
+        total_missing_after = self.combined_data.isnull().sum().sum()
+        missing_rate_after = (total_missing_after / final_total_cells) * 100
+        
+        # 2. 数据完整性
+        completeness_after = 100 - missing_rate_after
+        
+        # 3. 每列平均缺失率
+        column_missing_after = self.combined_data.isnull().mean() * 100
+        avg_column_missing_after = column_missing_after.mean()
+        
+        # 4. 完全空行数量
+        completely_empty_rows_after = (self.combined_data.isnull().sum(axis=1) == final_columns).sum()
+        
+        # 5. 关键列缺失情况
+        key_missing_after = self.combined_data[key_columns_available].isnull().sum().sum() if key_columns_available else 0
+        key_total_cells_after = len(self.combined_data) * len(key_columns_available)
+        key_missing_rate_after = (key_missing_after / key_total_cells_after * 100) if key_total_cells_after > 0 else 0
+        
+        print(f"Total Records: {final_rows:,}")
+        print(f"Total Columns: {final_columns}")
+        print(f"Total Cells: {final_total_cells:,}")
+        print(f"\n1. Overall Missing Rate: {missing_rate_after:.2f}%")
+        print(f"2. Data Completeness: {completeness_after:.2f}%")
+        print(f"3. Average Column Missing Rate: {avg_column_missing_after:.2f}%")
+        print(f"4. Completely Empty Rows: {completely_empty_rows_after:,}")
+        print(f"5. Key Columns Missing Rate: {key_missing_rate_after:.2f}%")
+        
+        # ===== 清洗效果对比 =====
+        print("\n" + "="*80)
+        print("DATA CLEANING IMPROVEMENT SUMMARY")
+        print("="*80)
+        
+        removed_rows = original_rows - final_rows
+        removal_percentage = (removed_rows / original_rows) * 100
+        
+        # 计算改善幅度
+        missing_rate_improvement = missing_rate_before - missing_rate_after
+        completeness_improvement = completeness_after - completeness_before
+        key_missing_improvement = key_missing_rate_before - key_missing_rate_after
+        
+        print(f"\n Record Changes:")
+        print(f"  Original: {original_rows:,} records")
+        print(f"  Final: {final_rows:,} records")
+        print(f"  Removed: {removed_rows:,} records ({removal_percentage:.2f}%)")
+        print(f"  Retention Rate: {(final_rows/original_rows)*100:.2f}%")
+        
+        print(f"\n Quality Improvements:")
+        print(f"  Missing Rate: {missing_rate_before:.2f}% → {missing_rate_after:.2f}% (improved {missing_rate_improvement:.2f}%)")
+        print(f"  Data Completeness: {completeness_before:.2f}% → {completeness_after:.2f}% (improved {completeness_improvement:.2f}%)")
+        print(f"  Avg Column Missing: {avg_column_missing_before:.2f}% → {avg_column_missing_after:.2f}% (improved {avg_column_missing_before - avg_column_missing_after:.2f}%)")
+        print(f"  Empty Rows: {completely_empty_rows_before:,} → {completely_empty_rows_after:,}")
+        print(f"  Key Columns Missing: {key_missing_rate_before:.2f}% → {key_missing_rate_after:.2f}% (improved {key_missing_improvement:.2f}%)")
+        
+        # 质量评级
+        if completeness_after >= 95:
+            quality_grade = "A+ (Excellent)"
+        elif completeness_after >= 90:
+            quality_grade = "A (Very Good)"
+        elif completeness_after >= 85:
+            quality_grade = "B+ (Good)"
+        elif completeness_after >= 80:
+            quality_grade = "B (Acceptable)"
+        else:
+            quality_grade = "C (Needs Improvement)"
+        
+        # print(f"\n🏆 Final Data Quality Grade: {quality_grade}")
+        print("="*80)
+        
+        return self.combined_data
+    
     def basic_statistics(self):
         """Basic Statistical Analysis"""
         print("\n" + "="*80)
@@ -866,6 +1153,9 @@ def main():
     
     # Load data
     analyzer.load_data()
+    
+    # Clean data - remove rows with excessive missing values
+    analyzer.clean_data()
     
     # Perform analysis
     print("\nStarting data analysis...")

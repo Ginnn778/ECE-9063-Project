@@ -2,13 +2,13 @@
 PREDICTIVE MODEL COMPARISON REPORT
 ================================================================================
 
-    Metric Linear Regression  Neural Network Improvement
-Train RMSE    $40,716,893.74  $15,759,609.45           -
- Test RMSE    $50,341,609.76 $101,583,659.48    -101.79%
- Train MAE    $26,888,267.97  $11,274,668.52           -
-  Test MAE    $28,121,681.01  $47,440,837.73     -68.70%
-  Train R²            0.9942          0.9991           -
-   Test R²            0.9919          0.9669      -2.52%
+    Metric Linear Regression Neural Network Improvement
+Train RMSE    $37,433,878.54 $13,176,337.29           -
+ Test RMSE    $32,318,779.12 $67,689,341.51    -109.44%
+ Train MAE    $24,655,827.78  $9,279,673.88           -
+  Test MAE    $21,249,003.67 $35,733,176.97     -68.16%
+  Train R²            0.9941         0.9993           -
+   Test R²            0.9958         0.9815      -1.43%
 
 ================================================================================
 Models: Neural Network (MLP) vs Linear Regression

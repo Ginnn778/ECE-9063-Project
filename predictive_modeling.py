@@ -346,7 +346,7 @@ def main():
     # 简单清洗
     total_cols = len(combined.columns)
     missing_pct = (combined.isnull().sum(axis=1) / total_cols) * 100
-    combined = combined[missing_pct <= 75].copy()
+    combined = combined[missing_pct <= 50].copy()  # 修改为50%阈值，与healthcare_analysis.py保持一致
     
     print(f"✓ Data loaded: {len(combined):,} records")
     

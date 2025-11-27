@@ -125,8 +125,8 @@ class HealthcareAnalysis:
         print(f"  Rows with 50-75% missing: {((missing_percentage > 50) & (missing_percentage <= 75)).sum():,}")
         print(f"  Rows with 75-100% missing: {(missing_percentage > 75).sum():,}")
         
-        # 2. Remove rows with more than 75% missing values
-        threshold = 75  # Remove rows with more than 75% missing values
+        # 2. Remove rows with more than 50% missing values
+        threshold = 50  # Remove rows with more than 50% missing values
         rows_to_remove = missing_percentage > threshold
         
         if rows_to_remove.any():

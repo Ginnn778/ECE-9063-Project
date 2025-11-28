@@ -25,6 +25,7 @@ try:
     from sklearn.linear_model import LinearRegression
     from sklearn.neural_network import MLPRegressor
     from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+    from sklearn.ensemble import RandomForestRegressor
 except ImportError as e:
     print(f"Installing required libraries...")
     os.system("pip install scikit-learn -q")
@@ -41,6 +42,7 @@ class TimeSeriesPredictor:
         self.scaler_y = StandardScaler()
         self.nn_model = None
         self.lr_model = None
+        self.rf_model = None
         self.feature_cols = []
         self.target_col = 'Total_Cost'  # 注意：聚合后的列名
         
@@ -112,18 +114,19 @@ class TimeSeriesPredictor:
         
         # 准备数据
         data = self.prepared_data.copy()
-        X = data[self.feature_cols].values
-        y = data[self.target_col].values
+        X_raw = data[self.feature_cols].values
+        y_raw= data[self.target_col].values
         
         # 标准化特征和目标变量
-        X_scaled = self.scaler_X.fit_transform(X)
-        y_scaled = self.scaler_y.fit_transform(y.reshape(-1, 1)).ravel()
+        X_scaled = self.scaler_X.fit_transform(X_raw)
+        y_scaled = self.scaler_y.fit_transform(y_raw.reshape(-1, 1)).ravel()
         
         # 划分数据集
-        split_idx = int(len(X_scaled) * 0.8)
+        split_idx = int(len(X_raw) * 0.8)
         X_train, X_test = X_scaled[:split_idx], X_scaled[split_idx:]
         y_train, y_test = y_scaled[:split_idx], y_scaled[split_idx:]
-        y_train_orig, y_test_orig = y[:split_idx], y[split_idx:]
+        X_train_rf, X_test_rf=X_raw[:split_idx],X_raw[split_idx:]
+        y_train_orig, y_test_orig = y_raw[:split_idx], y_raw[split_idx:]
         
         print(f"\n✓ Data split: Train={len(X_train)}, Test={len(X_test)}")
         
@@ -133,20 +136,20 @@ class TimeSeriesPredictor:
         self.lr_model = LinearRegression()
         self.lr_model.fit(X_train, y_train)
         
-        lr_pred_train = self.lr_model.predict(X_train)
-        lr_pred_test = self.lr_model.predict(X_test)
+        lr_pred_train_scaled = self.lr_model.predict(X_train)
+        lr_pred_test_scaled = self.lr_model.predict(X_test)
         
         # 反标准化预测值
-        lr_pred_train_orig = self.scaler_y.inverse_transform(lr_pred_train.reshape(-1, 1)).ravel()
-        lr_pred_test_orig = self.scaler_y.inverse_transform(lr_pred_test.reshape(-1, 1)).ravel()
+        lr_pred_train_orig = self.scaler_y.inverse_transform(lr_pred_train_scaled.reshape(-1, 1)).ravel()
+        lr_pred_test_orig = self.scaler_y.inverse_transform(lr_pred_test_scaled.reshape(-1, 1)).ravel()
         
         lr_results = {
             'train_rmse': np.sqrt(mean_squared_error(y_train_orig, lr_pred_train_orig)),
             'test_rmse': np.sqrt(mean_squared_error(y_test_orig, lr_pred_test_orig)),
             'train_mae': mean_absolute_error(y_train_orig, lr_pred_train_orig),
             'test_mae': mean_absolute_error(y_test_orig, lr_pred_test_orig),
-            'train_r2': r2_score(y_train, lr_pred_train),
-            'test_r2': r2_score(y_test, lr_pred_test),
+            'train_r2': r2_score(y_train, lr_pred_train_scaled),
+            'test_r2': r2_score(y_test, lr_pred_test_scaled),
             'predictions_train': lr_pred_train_orig,
             'predictions_test': lr_pred_test_orig,
             'y_train': y_train_orig,
@@ -154,7 +157,40 @@ class TimeSeriesPredictor:
         }
         
         print(f"✓ Linear Regression - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:.4f}")
-        
+
+        # Random Forest
+        print("\n" + "-"*80)
+        print("Training Random Forest Regressor...")
+
+        self.rf_model = RandomForestRegressor(
+            n_estimators=100,
+            max_depth=8,
+            min_samples_split=5,
+            min_samples_leaf=2,
+            random_state=42,
+            n_jobs=-1
+        )
+        self.rf_model.fit(X_train_rf,y_train_orig)
+
+        rf_pred_train=self.rf_model.predict(X_train_rf)
+        rf_pred_test=self.rf_model.predict(X_test_rf)
+
+        rf_results={
+            'train_rmse':np.sqrt(mean_squared_error(y_train_orig,rf_pred_train)),
+            'test_rmse':np.sqrt(mean_squared_error(y_test_orig,rf_pred_test)),
+            'train_mae':mean_absolute_error(y_train_orig,rf_pred_train),
+            'test_mae':mean_absolute_error(y_test_orig,rf_pred_test),
+            'train_r2':r2_score(y_train_orig,rf_pred_train),
+            'test_r2':r2_score(y_test_orig,rf_pred_test),
+            'predictions_train':rf_pred_train,
+            'predictions_test':rf_pred_test,
+            'y_train':y_train_orig,
+            'y_test':y_test_orig
+        }
+
+        print(f"Random Forest - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:,.4f}")
+
+
         # 训练神经网络
         print("\n" + "-"*80)
         print("Training Neural Network (MLP)...")
@@ -196,7 +232,7 @@ class TimeSeriesPredictor:
         
         print(f"✓ Neural Network - Test RMSE: ${nn_results['test_rmse']:,.2f}, R²: {nn_results['test_r2']:.4f}")
         
-        self.results = {'lr': lr_results, 'nn': nn_results}
+        self.results = {'lr': lr_results, 'nn': nn_results, 'rf': rf_results}
         return self.results
     
     def compare_models(self):
@@ -206,6 +242,7 @@ class TimeSeriesPredictor:
         print("="*80)
         
         lr = self.results['lr']
+        rf = self.results['rf']
         nn = self.results['nn']
         
         comparison = pd.DataFrame({
@@ -215,12 +252,22 @@ class TimeSeriesPredictor:
                 f"${lr['train_mae']:,.2f}", f"${lr['test_mae']:,.2f}",
                 f"{lr['train_r2']:.4f}", f"{lr['test_r2']:.4f}"
             ],
+            'Random Forest':[
+                f"${rf['train_rmse']:,.2f}", f"${rf['test_rmse']:,.2f}",
+                f"${rf['train_mae']:,.2f}", f"${rf['test_mae']:,.2f}",
+                f"{rf['train_r2']:.4f}", f"{rf['test_r2']:.4f}"
+            ],
             'Neural Network': [
                 f"${nn['train_rmse']:,.2f}", f"${nn['test_rmse']:,.2f}",
                 f"${nn['train_mae']:,.2f}", f"${nn['test_mae']:,.2f}",
                 f"{nn['train_r2']:.4f}", f"{nn['test_r2']:.4f}"
             ],
-            'Improvement': [
+            'Improvement(RF vs LR)': [
+                '-', f"{((lr['test_rmse']-rf['test_rmse'])/lr['test_rmse']*100):+.2f}%",
+                '-', f"{((lr['test_mae']-rf['test_mae'])/lr['test_mae']*100):+.2f}%",
+                '-', f"{((rf['test_r2']-lr['test_r2'])/abs(lr['test_r2'])*100):+.2f}%"
+            ],
+            'Improvement(NN vs LR)': [
                 '-', f"{((lr['test_rmse']-nn['test_rmse'])/lr['test_rmse']*100):+.2f}%",
                 '-', f"{((lr['test_mae']-nn['test_mae'])/lr['test_mae']*100):+.2f}%",
                 '-', f"{((nn['test_r2']-lr['test_r2'])/abs(lr['test_r2'])*100):+.2f}%"
@@ -230,12 +277,22 @@ class TimeSeriesPredictor:
         print("\n" + comparison.to_string(index=False))
         
         print("\n" + "-"*80)
-        if nn['test_rmse'] < lr['test_rmse']:
-            print(f"✓ Neural Network outperforms Linear Regression")
-            print(f"  Better captures non-linear patterns")
-        else:
-            print(f"✓ Linear Regression performs well")
-            print(f"  Indicates linear relationships in data")
+        #if nn['test_rmse'] < lr['test_rmse']:
+        #    print(f"✓ Neural Network outperforms Linear Regression")
+        #    print(f"  Better captures non-linear patterns")
+        #else:
+        #    print(f"✓ Linear Regression performs well")
+        #    print(f"  Indicates linear relationships in data")
+
+        test_rmse_list=[
+            ('Linear Regression', lr['test_rmse']),
+            ('Random Forest', rf['test_rmse']),
+            ('Neural Network', nn['test_rmse'])
+        ]
+
+        best_name, best_rmse=min(test_rmse_list,key=lambda x: x[1])
+        print(f"Best model by Test RMSE:{best_name}")
+        print("(Lower RMSE indicates better predictive accuracy)")
         print("="*80)
         
         return comparison
@@ -250,68 +307,134 @@ class TimeSeriesPredictor:
         print("="*80)
         
         lr = self.results['lr']
+        rf = self.results['rf']
         nn = self.results['nn']
         
-        fig, axes = plt.subplots(2, 3, figsize=(18, 12))
-        fig.suptitle('Predictive Model Comparison: Neural Network vs Linear Regression', 
+        fig, axes = plt.subplots(3, 3, figsize=(18, 16))
+        fig.suptitle('Predictive Model Comparison: LR vs Random Forest vs Neural Network', 
                     fontsize=16, fontweight='bold')
         
-        # 1. LR训练集
-        axes[0, 0].scatter(lr['y_train'], lr['predictions_train'], alpha=0.5, s=20)
-        axes[0, 0].plot([lr['y_train'].min(), lr['y_train'].max()],
-                       [lr['y_train'].min(), lr['y_train'].max()], 'r--', lw=2)
-        axes[0, 0].set_title(f'Linear Regression - Train\nR² = {lr["train_r2"]:.4f}', fontweight='bold')
-        axes[0, 0].set_xlabel('Actual ($)'); axes[0, 0].set_ylabel('Predicted ($)')
-        axes[0, 0].grid(True, alpha=0.3)
-        
-        # 2. LR测试集
-        axes[0, 1].scatter(lr['y_test'], lr['predictions_test'], alpha=0.5, s=20, color='green')
-        axes[0, 1].plot([lr['y_test'].min(), lr['y_test'].max()],
-                       [lr['y_test'].min(), lr['y_test'].max()], 'r--', lw=2)
-        axes[0, 1].set_title(f'Linear Regression - Test\nR² = {lr["test_r2"]:.4f}', fontweight='bold')
-        axes[0, 1].set_xlabel('Actual ($)'); axes[0, 1].set_ylabel('Predicted ($)')
-        axes[0, 1].grid(True, alpha=0.3)
-        
-        # 3. NN训练集
-        axes[0, 2].scatter(nn['y_train'], nn['predictions_train'], alpha=0.5, s=20, color='purple')
-        axes[0, 2].plot([nn['y_train'].min(), nn['y_train'].max()],
-                       [nn['y_train'].min(), nn['y_train'].max()], 'r--', lw=2)
-        axes[0, 2].set_title(f'Neural Network - Train\nR² = {nn["train_r2"]:.4f}', fontweight='bold')
-        axes[0, 2].set_xlabel('Actual ($)'); axes[0, 2].set_ylabel('Predicted ($)')
-        axes[0, 2].grid(True, alpha=0.3)
-        
-        # 4. NN测试集
-        axes[1, 0].scatter(nn['y_test'], nn['predictions_test'], alpha=0.5, s=20, color='orange')
-        axes[1, 0].plot([nn['y_test'].min(), nn['y_test'].max()],
-                       [nn['y_test'].min(), nn['y_test'].max()], 'r--', lw=2)
-        axes[1, 0].set_title(f'Neural Network - Test\nR² = {nn["test_r2"]:.4f}', fontweight='bold')
-        axes[1, 0].set_xlabel('Actual ($)'); axes[1, 0].set_ylabel('Predicted ($)')
-        axes[1, 0].grid(True, alpha=0.3)
+        # ---------- 1. Linear Regression - Train ----------
+        ax = axes[0, 0]
+        ax.scatter(lr['y_train'], lr['predictions_train'], alpha=0.5, s=15)
+        min_val = min(lr['y_train'].min(), lr['predictions_train'].min())
+        max_val = max(lr['y_train'].max(), lr['predictions_train'].max())
+        ax.plot([min_val, max_val], [min_val, max_val], 'r--', linewidth=2)
+        ax.set_title(f'Linear Regression - Train\nR² = {lr["train_r2"]:.4f}', fontweight='bold')
+        ax.set_xlabel('Actual ($)')
+        ax.set_ylabel('Predicted ($)')
+        ax.grid(True, alpha=0.3)
+
+        # ---------- 2. Linear Regression - Test ----------
+        ax = axes[0, 1]
+        ax.scatter(lr['y_test'], lr['predictions_test'], alpha=0.5, s=15, color='green')
+        min_val = min(lr['y_test'].min(), lr['predictions_test'].min())
+        max_val = max(lr['y_test'].max(), lr['predictions_test'].max())
+        ax.plot([min_val, max_val], [min_val, max_val], 'r--', linewidth=2)
+        ax.set_title(f'Linear Regression - Test\nR² = {lr["test_r2"]:.4f}', fontweight='bold')
+        ax.set_xlabel('Actual ($)')
+        ax.set_ylabel('Predicted ($)')
+        ax.grid(True, alpha=0.3)
+
+        # ---------- 3. Random Forest - Train ----------
+        ax = axes[0, 2]
+        ax.scatter(rf['y_train'], rf['predictions_train'], alpha=0.5, s=15, color='tab:orange')
+        min_val = min(rf['y_train'].min(), rf['predictions_train'].min())
+        max_val = max(rf['y_train'].max(), rf['predictions_train'].max())
+        ax.plot([min_val, max_val], [min_val, max_val], 'r--', linewidth=2)
+        ax.set_title(f'Random Forest - Train\nR² = {rf["train_r2"]:.4f}', fontweight='bold')
+        ax.set_xlabel('Actual ($)')
+        ax.set_ylabel('Predicted ($)')
+        ax.grid(True, alpha=0.3)
+
+        # ---------- 4. Random Forest - Test ----------
+        ax = axes[1, 0]
+        ax.scatter(rf['y_test'], rf['predictions_test'], alpha=0.5, s=15, color='tab:brown')
+        min_val = min(rf['y_test'].min(), rf['predictions_test'].min())
+        max_val = max(rf['y_test'].max(), rf['predictions_test'].max())
+        ax.plot([min_val, max_val], [min_val, max_val], 'r--', linewidth=2)
+        ax.set_title(f'Random Forest - Test\nR² = {rf["test_r2"]:.4f}', fontweight='bold')
+        ax.set_xlabel('Actual ($)')
+        ax.set_ylabel('Predicted ($)')
+        ax.grid(True, alpha=0.3)
+
+        # ---------- 5. Neural Network - Train ----------
+        ax = axes[1, 1]
+        ax.scatter(nn['y_train'], nn['predictions_train'], alpha=0.5, s=15, color='purple')
+        min_val = min(nn['y_train'].min(), nn['predictions_train'].min())
+        max_val = max(nn['y_train'].max(), nn['predictions_train'].max())
+        ax.plot([min_val, max_val], [min_val, max_val], 'r--', linewidth=2)
+        ax.set_title(f'Neural Network - Train\nR² = {nn["train_r2"]:.4f}', fontweight='bold')
+        ax.set_xlabel('Actual ($)')
+        ax.set_ylabel('Predicted ($)')
+        ax.grid(True, alpha=0.3)
+
+        # ---------- 6. Neural Network - Test ----------
+        ax = axes[1, 2]
+        ax.scatter(nn['y_test'], nn['predictions_test'], alpha=0.5, s=15, color='orange')
+        min_val = min(nn['y_test'].min(), nn['predictions_test'].min())
+        max_val = max(nn['y_test'].max(), nn['predictions_test'].max())
+        ax.plot([min_val, max_val], [min_val, max_val], 'r--', linewidth=2)
+        ax.set_title(f'Neural Network - Test\nR² = {nn["test_r2"]:.4f}', fontweight='bold')
+        ax.set_xlabel('Actual ($)')
+        ax.set_ylabel('Predicted ($)')
+        ax.grid(True, alpha=0.3)
         
         # 5. 性能对比
         metrics = ['RMSE', 'MAE']
         lr_vals = [lr['test_rmse'], lr['test_mae']]
+        rf_vals = [rf['test_rmse'], rf['test_mae']]
         nn_vals = [nn['test_rmse'], nn['test_mae']]
         
         x = np.arange(len(metrics))
-        axes[1, 1].bar(x - 0.2, lr_vals, 0.4, label='Linear Regression', color='skyblue')
-        axes[1, 1].bar(x + 0.2, nn_vals, 0.4, label='Neural Network', color='lightcoral')
-        axes[1, 1].set_xlabel('Metrics'); axes[1, 1].set_ylabel('Error ($)')
-        axes[1, 1].set_title('Performance Comparison', fontweight='bold')
-        axes[1, 1].set_xticks(x); axes[1, 1].set_xticklabels(metrics)
-        axes[1, 1].legend(); axes[1, 1].grid(True, alpha=0.3, axis='y')
+        width=0.25
+        axes[2,0].bar(x - width, lr_vals, width, label='Linear Regression', color='skyblue')
+        axes[2,0].bar(x, rf_vals, width, label='Random Forest', color='Green')
+        axes[2,0].bar(x + width, nn_vals, width, label='Neural Network', color='lightcoral')
+        axes[2,0].set_xlabel('Metrics'); 
+        axes[2,0].set_ylabel('Error ($)')
+        axes[2,0].set_title('Performance Comparison', fontweight='bold')
+        axes[2,0].set_xticks(x); 
+        axes[2,0].set_xticklabels(metrics)
+        axes[2,0].legend(); 
+        axes[2,0].grid(True, alpha=0.3, axis='y')
         
         # 6. R² 对比
-        models = ['LR Train', 'LR Test', 'NN Train', 'NN Test']
-        r2_vals = [lr['train_r2'], lr['test_r2'], nn['train_r2'], nn['test_r2']]
-        colors = ['lightblue', 'blue', 'lightcoral', 'red']
+        r2_labels = ['LR Train', 'LR Test',
+             'RF Train', 'RF Test',
+             'NN Train', 'NN Test']
+
+        r2_vals = [
+            lr['train_r2'], lr['test_r2'],
+            rf['train_r2'], rf['test_r2'],
+            nn['train_r2'], nn['test_r2']
+        ]
+
+        x = np.arange(len(r2_labels))
+
+        ax = axes[2, 1]
+
+        ax.bar(x, r2_vals)
+        ax.set_title('R² Comparison (Train vs Test)', fontweight='bold')
+        ax.set_ylabel('R² Score')
+
+        ax.set_xticks(x)
+        ax.set_xticklabels(r2_labels, rotation=45)
+
+        ax.grid(True, alpha=0.3, axis='y')
+        #models = ['LR Train', 'LR Test','RF Train','RF Test' 'NN Train', 'NN Test']
+        #r2_vals = [lr['train_r2'], lr['test_r2'], rf['train_r2'], rf['test_r2'], nn['train_r2'], nn['test_r2']]
+        #colors = ['lightblue', 'blue', 'lightcoral', 'red']
+        #x=np.arange(len(models))
+        #axes[1, 2].bar(x, r2_vals)
+        #axes[1, 2].set_title('R² Score Comparison', fontweight='bold')
+        #axes[1, 2].set_ylabel('R² Score')
+        #axes[1, 2].set_xticks(x)
+        #axes[1, 2].set_xticklabels(models, rotation=45)
+        #axes[1, 2].grid(True, alpha=0.3, axis='y')
         
-        axes[1, 2].bar(models, r2_vals, color=colors)
-        axes[1, 2].set_title('R² Score Comparison', fontweight='bold')
-        axes[1, 2].set_ylabel('R² Score')
-        axes[1, 2].grid(True, alpha=0.3, axis='y')
-        axes[1, 2].tick_params(axis='x', rotation=45)
-        
+
+        axes[2, 2].axis('off')
         plt.tight_layout()
         
         save_path = output_path / '9_Predictive_Models_Comparison.png'
@@ -374,7 +497,7 @@ def main():
         f.write("="*80 + "\n\n")
         f.write(comparison_df.to_string(index=False))
         f.write("\n\n" + "="*80 + "\n")
-        f.write("Models: Neural Network (MLP) vs Linear Regression\n")
+        f.write("Models: Neural Network (MLP) vs Random Forest vs Linear Regression\n")
         f.write("Task: State-level Healthcare Cost Prediction\n")
         f.write("="*80 + "\n")
     

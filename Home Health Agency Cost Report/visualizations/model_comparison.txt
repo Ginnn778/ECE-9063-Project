@@ -2,15 +2,15 @@
 PREDICTIVE MODEL COMPARISON REPORT
 ================================================================================
 
-    Metric Linear Regression Neural Network Improvement
-Train RMSE    $37,433,878.54 $13,176,337.29           -
- Test RMSE    $32,318,779.12 $67,689,341.51    -109.44%
- Train MAE    $24,655,827.78  $9,279,673.88           -
-  Test MAE    $21,249,003.67 $35,733,176.97     -68.16%
-  Train R²            0.9941         0.9993           -
-   Test R²            0.9958         0.9815      -1.43%
+    Metric Linear Regression  Random Forest Neural Network Improvement(RF vs LR) Improvement(NN vs LR)
+Train RMSE    $37,433,878.54 $64,068,421.71 $13,176,337.29                     -                     -
+ Test RMSE    $32,318,779.12 $95,585,860.27 $67,689,341.51              -195.76%              -109.44%
+ Train MAE    $24,655,827.78 $23,393,349.60  $9,279,673.88                     -                     -
+  Test MAE    $21,249,003.67 $42,023,920.74 $35,733,176.97               -97.77%               -68.16%
+  Train R²            0.9941         0.9828         0.9993                     -                     -
+   Test R²            0.9958         0.9632         0.9815                -3.28%                -1.43%
 
 ================================================================================
-Models: Neural Network (MLP) vs Linear Regression
+Models: Neural Network (MLP) vs Random Forest vs Linear Regression
 Task: State-level Healthcare Cost Prediction
 ================================================================================

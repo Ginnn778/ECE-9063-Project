@@ -1,0 +1,35 @@
+================================================================================
+STATE CLUSTERING ANALYSIS REPORT
+================================================================================
+
+Analysis Date: 2020-2022
+Number of Clusters: 4
+Total States Analyzed: 55
+
+CLUSTER SUMMARY
+--------------------------------------------------------------------------------
+ Cluster  States_Count     Avg_Cost   Avg_Visits  Avg_Institutions  Avg_Profit_Margin  Cost_Per_Visit
+       0             5 1.042830e+07 33468.812563        160.200000          16.869212      315.125146
+       1            26 5.083224e+06 13747.161952        210.807692           7.906698      384.287858
+       2             4 2.635551e+06  9617.013195       1966.750000          10.349659      281.923634
+       3            20 2.193707e+06  8113.913822        163.100000          20.279180      291.400952
+
+STATES BY CLUSTER
+--------------------------------------------------------------------------------
+
+Cluster 0 (5 states):
+MA, MD, MS, NJ, NY
+
+Cluster 1 (26 states):
+AL, AZ, CO, CT, DC, DE, GA, HI, KY, ME, MI, MN, MO, NC, NH, OH, OR, PA, RI, SC, TN, UT, VT, WA, WI, WV
+
+Cluster 2 (4 states):
+CA, FL, IL, TX
+
+Cluster 3 (20 states):
+AK, AR, GU, IA, ID, IN, KS, LA, MP, MT, ND, NE, NM, NV, OK, PR, SD, VA, VI, WY
+
+================================================================================
+Method: K-Means Clustering with StandardScaler normalization
+Visualization: PCA 2D projection for interpretability
+================================================================================

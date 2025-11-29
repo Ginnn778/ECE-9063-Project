@@ -1,20 +1,20 @@
 """
 =================================================================================
-ECE-9063 Project - 完整分析管道主运行脚本
+ECE-9063 Project - Complete Analysis Pipeline Main Script
 =================================================================================
-作者：Healthcare Data Analysis Team
-日期：2025-11-29
-描述：按正确顺序执行所有分析模块，生成完整的项目输出
+Author: Healthcare Data Analysis Team
+Date: 2025-11-29
+Description: Execute all analysis modules in the correct order to generate complete project output
 
-执行顺序：
-1. healthcare_analysis.py      - 数据清洗和基础统计分析（9个可视化）
-2. predictive_modeling.py      - 预测建模对比（1个可视化）
-3. clustering_analysis.py      - K-Means聚类分析（1个可视化）
-4. dbscan_outlier_detection.py - DBSCAN异常检测（1个可视化）
+Execution Order:
+1. healthcare_analysis.py      - Data cleaning and basic statistical analysis (9 visualizations)
+2. predictive_modeling.py      - Predictive modeling comparison (1 visualization)
+3. clustering_analysis.py      - K-Means clustering analysis (1 visualization)
+4. dbscan_outlier_detection.py - DBSCAN outlier detection (1 visualization)
 
-输出位置：
-- PNG图表：Home Health Agency Cost Report/visualizations/
-- 文本报告：Home Health Agency Cost Report/visualizations/
+Output Location:
+- PNG Charts: Home Health Agency Cost Report/visualizations/
+- Text Reports: Home Health Agency Cost Report/visualizations/
 =================================================================================
 """
 
@@ -26,11 +26,11 @@ from pathlib import Path
 from datetime import datetime
 
 
-# 修复Windows控制台UTF-8编码问题
+# Fix Windows console UTF-8 encoding issue
 if sys.platform == 'win32':
-    # 设置环境变量强制使用UTF-8
+    # Set environment variable to force UTF-8
     os.environ['PYTHONIOENCODING'] = 'utf-8'
-    # 尝试设置控制台代码页为UTF-8
+    # Try to set console code page to UTF-8
     try:
         os.system('chcp 65001 > nul 2>&1')
     except:
@@ -38,15 +38,15 @@ if sys.platform == 'win32':
 
 
 class AnalysisPipeline:
-    """分析管道执行器"""
+    """Analysis pipeline executor"""
     
     def __init__(self):
         self.project_root = Path(__file__).parent
         self.scripts = [
             {
-                'name': '基础数据分析与可视化',
+                'name': 'Basic Data Analysis & Visualization',
                 'script': 'healthcare_analysis.py',
-                'description': '数据清洗（50%阈值）+ 9个基础可视化图表',
+                'description': 'Data cleaning (50% threshold) + 9 basic visualization charts',
                 'outputs': [
                     '1_Annual_Trends_Analysis.png',
                     '2_Cost_Structure_Analysis.png',
@@ -60,18 +60,18 @@ class AnalysisPipeline:
                 ]
             },
             {
-                'name': '预测建模分析',
+                'name': 'Predictive Modeling Analysis',
                 'script': 'predictive_modeling.py',
-                'description': '线性回归 vs 神经网络预测模型对比',
+                'description': 'Linear Regression vs Neural Network prediction model comparison',
                 'outputs': [
                     '9_Predictive_Models_Comparison.png',
                     'model_comparison.txt'
                 ]
             },
             {
-                'name': 'K-Means聚类分析',
+                'name': 'K-Means Clustering Analysis',
                 'script': 'clustering_analysis.py',
-                'description': '识别4个州市场群组，55个州完整分类',
+                'description': 'Identify 4 state market groups, complete classification of 55 states',
                 'outputs': [
                     '10_KMeans_Clustering_Analysis.png',
                     'clustering_report.txt',
@@ -79,9 +79,9 @@ class AnalysisPipeline:
                 ]
             },
             {
-                'name': 'DBSCAN异常检测',
+                'name': 'DBSCAN Outlier Detection',
                 'script': 'dbscan_outlier_detection.py',
-                'description': '密度聚类识别4个异常州（GU, NJ, NM, NY）',
+                'description': 'Density-based clustering identifies 4 outlier states (GU, NJ, NM, NY)',
                 'outputs': [
                     '12_DBSCAN_Outlier_Detection.png',
                     'outlier_states_report.txt'
@@ -94,64 +94,64 @@ class AnalysisPipeline:
         self.total_duration = 0
     
     def print_header(self):
-        """打印标题"""
+        """Print header"""
         print("\n" + "="*80)
-        print("ECE-9063 PROJECT - 完整分析管道")
+        print("ECE-9063 PROJECT - Complete Analysis Pipeline")
         print("Healthcare Data Analysis Pipeline")
         print("="*80)
-        print(f"开始时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-        print(f"Python版本: {sys.version.split()[0]}")
-        print(f"项目路径: {self.project_root}")
+        print(f"Start Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print(f"Python Version: {sys.version.split()[0]}")
+        print(f"Project Path: {self.project_root}")
         print("="*80 + "\n")
     
     def print_step_header(self, step_num, total_steps, script_info):
-        """打印步骤标题"""
+        """Print step header"""
         print("\n" + "─"*80)
-        print(f"步骤 [{step_num}/{total_steps}]: {script_info['name']}")
+        print(f"Step [{step_num}/{total_steps}]: {script_info['name']}")
         print("─"*80)
-        print(f"📄 脚本: {script_info['script']}")
-        print(f"📝 描述: {script_info['description']}")
-        print(f"📊 输出: {len(script_info['outputs'])} 个文件")
+        print(f"📄 Script: {script_info['script']}")
+        print(f"📝 Description: {script_info['description']}")
+        print(f"📊 Outputs: {len(script_info['outputs'])} files")
         print("─"*80)
     
     def run_script(self, script_path):
-        """执行单个脚本"""
+        """Execute a single script"""
         try:
-            # 创建环境变量副本，设置UTF-8编码
+            # Create environment variable copy, set UTF-8 encoding
             env = os.environ.copy()
             env['PYTHONIOENCODING'] = 'utf-8'
             
-            # 使用subprocess运行Python脚本
+            # Run Python script using subprocess
             result = subprocess.run(
                 [sys.executable, str(script_path)],
                 cwd=self.project_root,
                 capture_output=True,
                 text=True,
                 encoding='utf-8',
-                errors='replace',  # 替换无法编码的字符
-                timeout=600,  # 10分钟超时
+                errors='replace',  # Replace characters that cannot be encoded
+                timeout=600,  # 10 minute timeout
                 env=env
             )
             
-            # 打印脚本输出
+            # Print script output
             if result.stdout:
                 print(result.stdout)
             
             if result.returncode == 0:
-                return True, "成功"
+                return True, "Success"
             else:
-                print(f"\n⚠️  脚本返回错误码: {result.returncode}")
+                print(f"\n⚠️  Script returned error code: {result.returncode}")
                 if result.stderr:
-                    print(f"错误信息:\n{result.stderr}")
-                return False, f"错误码 {result.returncode}"
+                    print(f"Error message:\n{result.stderr}")
+                return False, f"Error code {result.returncode}"
                 
         except subprocess.TimeoutExpired:
-            return False, "超时（>10分钟）"
+            return False, "Timeout (>10 minutes)"
         except Exception as e:
             return False, str(e)
     
     def verify_outputs(self, outputs):
-        """验证输出文件是否生成"""
+        """Verify that output files are generated"""
         viz_dir = self.project_root / "Home Health Agency Cost Report" / "visualizations"
         missing = []
         found = []
@@ -166,7 +166,7 @@ class AnalysisPipeline:
         return found, missing
     
     def run_all(self):
-        """执行所有脚本"""
+        """Execute all scripts"""
         self.start_time = time.time()
         self.print_header()
         
@@ -177,30 +177,30 @@ class AnalysisPipeline:
             
             script_path = self.project_root / script_info['script']
             
-            # 检查脚本是否存在
+            # Check if script exists
             if not script_path.exists():
-                print(f"❌ 错误: 脚本文件不存在: {script_path}")
+                print(f"❌ Error: Script file does not exist: {script_path}")
                 self.results.append({
                     'step': idx,
                     'name': script_info['name'],
                     'status': 'FAILED',
-                    'reason': '文件不存在',
+                    'reason': 'File not found',
                     'duration': 0
                 })
                 continue
             
-            # 执行脚本
-            print(f"\n🚀 正在执行...")
+            # Execute script
+            print(f"\n🚀 Executing...")
             step_start = time.time()
             
             success, message = self.run_script(script_path)
             
             step_duration = time.time() - step_start
             
-            # 验证输出
+            # Verify outputs
             found, missing = self.verify_outputs(script_info['outputs'])
             
-            # 记录结果
+            # Record result
             result = {
                 'step': idx,
                 'name': script_info['name'],
@@ -213,17 +213,17 @@ class AnalysisPipeline:
             }
             self.results.append(result)
             
-            # 打印结果
+            # Print result
             if success:
-                print(f"\n✅ 成功! 用时: {step_duration:.1f}秒")
-                print(f"   输出文件: {len(found)}/{len(script_info['outputs'])} 个已生成")
+                print(f"\n✅ Success! Duration: {step_duration:.1f}s")
+                print(f"   Output files: {len(found)}/{len(script_info['outputs'])} generated")
                 if missing:
-                    print(f"   ⚠️  缺失文件: {', '.join(missing)}")
+                    print(f"   ⚠️  Missing files: {', '.join(missing)}")
             else:
-                print(f"\n❌ 失败! 原因: {message}")
-                print(f"   用时: {step_duration:.1f}秒")
+                print(f"\n❌ Failed! Reason: {message}")
+                print(f"   Duration: {step_duration:.1f}s")
             
-            # 短暂暂停，避免资源竞争
+            # Short pause to avoid resource contention
             if idx < total_steps:
                 time.sleep(1)
         
@@ -231,43 +231,43 @@ class AnalysisPipeline:
         self.print_summary()
     
     def print_summary(self):
-        """打印执行摘要"""
+        """Print execution summary"""
         print("\n" + "="*80)
-        print("执行摘要 - EXECUTION SUMMARY")
+        print("Execution Summary - EXECUTION SUMMARY")
         print("="*80)
         
         success_count = sum(1 for r in self.results if r['status'] == 'SUCCESS')
         failed_count = len(self.results) - success_count
         
-        print(f"\n总步骤: {len(self.results)}")
-        print(f"✅ 成功: {success_count}")
-        print(f"❌ 失败: {failed_count}")
-        print(f"⏱️  总用时: {self.total_duration:.1f}秒 ({self.total_duration/60:.1f}分钟)")
+        print(f"\nTotal Steps: {len(self.results)}")
+        print(f"✅ Success: {success_count}")
+        print(f"❌ Failed: {failed_count}")
+        print(f"⏱️  Total Duration: {self.total_duration:.1f}s ({self.total_duration/60:.1f}min)")
         
         print("\n" + "─"*80)
-        print("详细结果:")
+        print("Detailed Results:")
         print("─"*80)
         
         for result in self.results:
             status_icon = "✅" if result['status'] == 'SUCCESS' else "❌"
             print(f"{status_icon} [{result['step']}] {result['name']}")
-            print(f"    状态: {result['status']}")
-            print(f"    用时: {result['duration']:.1f}秒")
-            print(f"    输出: {result['outputs_found']}/{result['outputs_total']} 个文件")
+            print(f"    Status: {result['status']}")
+            print(f"    Duration: {result['duration']:.1f}s")
+            print(f"    Outputs: {result['outputs_found']}/{result['outputs_total']} files")
             if result['missing_files']:
-                print(f"    缺失: {', '.join(result['missing_files'])}")
+                print(f"    Missing: {', '.join(result['missing_files'])}")
             if result['status'] == 'FAILED':
-                print(f"    原因: {result['reason']}")
+                print(f"    Reason: {result['reason']}")
             print()
         
         print("="*80)
-        print(f"完成时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print(f"Completion Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         
         if failed_count == 0:
-            print("🎉 所有分析模块执行成功！")
-            print("📂 输出位置: Home Health Agency Cost Report/visualizations/")
+            print("🎉 All analysis modules executed successfully!")
+            print("📂 Output location: Home Health Agency Cost Report/visualizations/")
         else:
-            print(f"⚠️  {failed_count} 个模块执行失败，请检查错误信息")
+            print(f"⚠️  {failed_count} module(s) failed, please check error messages")
         
         print("="*80 + "\n")
         
@@ -275,19 +275,19 @@ class AnalysisPipeline:
 
 
 def main():
-    """主函数"""
+    """Main function"""
     try:
         pipeline = AnalysisPipeline()
         success = pipeline.run_all()
         
-        # 返回适当的退出码
+        # Return appropriate exit code
         sys.exit(0 if success else 1)
         
     except KeyboardInterrupt:
-        print("\n\n⚠️  用户中断执行 (Ctrl+C)")
+        print("\n\n⚠️  User interrupted execution (Ctrl+C)")
         sys.exit(130)
     except Exception as e:
-        print(f"\n\n❌ 致命错误: {str(e)}")
+        print(f"\n\n❌ Fatal error: {str(e)}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

@@ -1,8 +1,8 @@
 """
-DBSCAN异常州检测模块
-目标：识别在医疗成本模式上显著异常的州
-方法：基于密度的聚类算法(DBSCAN)
-应用：发现需要特殊管理策略的州、数据质量问题、市场机会
+DBSCAN Outlier State Detection Module
+Objective: Identify states with significant outliers in healthcare cost patterns
+Method: Density-based clustering algorithm (DBSCAN)
+Applications: Discover states needing special management strategies, data quality issues, market opportunities
 """
 
 import sys
@@ -15,12 +15,12 @@ from pathlib import Path
 import warnings
 warnings.filterwarnings('ignore')
 
-# 设置绘图样式
+# Set plot style
 plt.rcParams['font.family'] = 'Arial'
 plt.rcParams['axes.unicode_minus'] = False
 sns.set_style("whitegrid")
 
-# 检查并安装机器学习库
+# Check and install machine learning libraries
 try:
     from sklearn.cluster import DBSCAN, KMeans
     from sklearn.preprocessing import StandardScaler
@@ -34,7 +34,7 @@ except ImportError as e:
 
 
 class DBSCANOutlierDetector:
-    """DBSCAN异常州检测类"""
+    """DBSCAN Outlier State Detection Class"""
     
     def __init__(self, data):
         self.data = data
@@ -47,12 +47,12 @@ class DBSCANOutlierDetector:
         self.outlier_states = None
         
     def prepare_features(self):
-        """准备特征（与clustering_analysis保持一致）"""
+        """Feature Preparation (Consistent with clustering_analysis)"""
         print("\n" + "="*80)
         print("Feature Engineering for Outlier Detection")
         print("="*80)
-        
-        # 按州聚合数据（3年平均）
+
+        # Aggregate data by state (3-year average)
         state_stats = self.data.groupby('State Code').agg({
             'Total Cost': ['sum', 'mean', 'std'],
             'Total, Medicare Title XVIII Visits': ['sum', 'mean'],
@@ -60,8 +60,8 @@ class DBSCANOutlierDetector:
             'Provider CCN': 'count',
             'Net Income or Loss for the period (line 18 plus line 32)': ['sum', 'mean']
         }).reset_index()
-        
-        # 重命名列
+
+        # Rename columns
         state_stats.columns = [
             'State', 
             'Total_Cost_Sum', 'Total_Cost_Mean', 'Total_Cost_Std',
@@ -71,7 +71,7 @@ class DBSCANOutlierDetector:
             'Net_Income_Sum', 'Net_Income_Mean'
         ]
         
-        # 计算衍生特征
+        # Calculate derived features
         state_stats['Cost_Per_Visit'] = (state_stats['Total_Cost_Sum'] / 
                                           (state_stats['Medicare_Visits_Sum'] + 1))
         state_stats['Cost_Per_Institution'] = (state_stats['Total_Cost_Sum'] / 
@@ -82,12 +82,12 @@ class DBSCANOutlierDetector:
                                                         (state_stats['Institution_Count'] + 1))
         state_stats['Cost_Volatility'] = state_stats['Total_Cost_Std'] / (state_stats['Total_Cost_Mean'] + 1)
         
-        # 填充缺失值
+        # Fill missing values
         state_stats = state_stats.fillna(0)
         
         print(f"\n✓ Aggregated data for {len(state_stats)} states")
-        
-        # 选择聚类特征
+
+        # Select clustering features
         self.feature_columns = [
             'Total_Cost_Mean',
             'Medicare_Visits_Mean',
@@ -106,25 +106,25 @@ class DBSCANOutlierDetector:
         return state_stats
     
     def optimize_eps(self, k=4):
-        """优化DBSCAN的eps参数（使用k-distance图）"""
+        """Optimize DBSCAN eps parameter (using k-distance graph)"""
         print("\n" + "="*80)
         print("Optimizing DBSCAN eps Parameter")
         print("="*80)
         
         from sklearn.neighbors import NearestNeighbors
-        
-        # 标准化特征
+
+        # Standardize features
         X = self.state_features[self.feature_columns].values
         self.features_scaled = self.scaler.fit_transform(X)
-        
-        # 计算k-nearest neighbors距离
+
+        # Calculate k-nearest neighbors distances
         nbrs = NearestNeighbors(n_neighbors=k).fit(self.features_scaled)
         distances, indices = nbrs.kneighbors(self.features_scaled)
-        
-        # 取第k个邻居的距离并排序
+
+        # Get the distance to the k-th neighbor and sort
         k_distances = np.sort(distances[:, k-1], axis=0)[::-1]
-        
-        # 自动推荐eps（使用90分位数作为候选）
+
+        # Automatically recommend eps (using 90th percentile as candidate)
         recommended_eps = np.percentile(k_distances, 90)
         
         print(f"\n✓ K-distance analysis complete (k={k})")
@@ -134,21 +134,21 @@ class DBSCANOutlierDetector:
         return k_distances, recommended_eps
     
     def detect_outliers(self, eps=None, min_samples=3):
-        """使用DBSCAN检测异常州"""
+        """Use DBSCAN to detect outlier states"""
         print("\n" + "="*80)
         print("DBSCAN Outlier Detection")
         print("="*80)
-        
-        # 如果没有标准化，先标准化
+
+        # If not standardized, standardize first
         if self.features_scaled is None:
             X = self.state_features[self.feature_columns].values
             self.features_scaled = self.scaler.fit_transform(X)
-        
-        # 如果没有提供eps，使用推荐值
+
+        # If eps is not provided, use recommended value
         if eps is None:
             _, eps = self.optimize_eps(k=min_samples)
-        
-        # DBSCAN聚类
+
+        # DBSCAN clustering
         self.dbscan = DBSCAN(
             eps=eps,
             min_samples=min_samples,
@@ -156,8 +156,8 @@ class DBSCANOutlierDetector:
         )
         
         self.labels = self.dbscan.fit_predict(self.features_scaled)
-        
-        # 统计结果
+
+        # Statistics
         n_clusters = len(set(self.labels)) - (1 if -1 in self.labels else 0)
         n_outliers = list(self.labels).count(-1)
         n_core_samples = len(self.dbscan.core_sample_indices_)
@@ -168,10 +168,10 @@ class DBSCANOutlierDetector:
         print(f"    - Dense Clusters: {n_clusters}")
         print(f"    - Core States: {n_core_samples}")
         print(f"    - Outlier States: {n_outliers} ({n_outliers/len(self.labels)*100:.1f}%)")
-        
-        # 如果有正常聚类，计算轮廓系数
+
+        # If there are normal clusters, calculate silhouette score
         if n_clusters > 1 and n_outliers < len(self.labels):
-            # 只对非异常点计算轮廓系数
+            # Only calculate silhouette score for non-outliers
             non_outlier_mask = self.labels != -1
             if np.sum(non_outlier_mask) > 1:
                 silhouette = silhouette_score(
@@ -179,16 +179,16 @@ class DBSCANOutlierDetector:
                     self.labels[non_outlier_mask]
                 )
                 print(f"    - Silhouette Score (excluding outliers): {silhouette:.3f}")
-        
-        # 添加标签到数据
+
+        # Add labels to data
         self.state_features['DBSCAN_Label'] = self.labels
         
-        # PCA降维用于可视化
+        # PCA Dimension Reduction for Visualization
         self.pca_features = self.pca.fit_transform(self.features_scaled)
         self.state_features['PCA1'] = self.pca_features[:, 0]
         self.state_features['PCA2'] = self.pca_features[:, 1]
-        
-        # 识别异常州
+
+        # Identify outlier states
         self.outlier_states = self.state_features[self.state_features['DBSCAN_Label'] == -1].copy()
         
         if len(self.outlier_states) > 0:
@@ -196,8 +196,8 @@ class DBSCANOutlierDetector:
             print(f"  {', '.join(self.outlier_states['State'].tolist())}")
         else:
             print(f"\n✓ No outliers detected (all states fit into dense clusters)")
-        
-        # 显示每个聚类的州数量
+
+        # Show the number of states in each cluster
         if n_clusters > 0:
             print(f"\n✓ Dense cluster distribution:")
             for cluster_id in range(n_clusters):
@@ -209,7 +209,7 @@ class DBSCANOutlierDetector:
         return self.outlier_states
     
     def analyze_outliers(self):
-        """分析异常州的特征"""
+        """Analyze outlier statesfeatures"""
         if self.outlier_states is None or len(self.outlier_states) == 0:
             print("\n✓ No outliers to analyze")
             return None
@@ -217,8 +217,8 @@ class DBSCANOutlierDetector:
         print("\n" + "="*80)
         print("OUTLIER STATES ANALYSIS")
         print("="*80)
-        
-        # 计算全局平均值
+
+        # Calculate global means
         global_means = self.state_features[self.feature_columns].mean()
         
         for _, outlier in self.outlier_states.iterrows():
@@ -237,15 +237,15 @@ class DBSCANOutlierDetector:
                     diff_pct = ((value - avg) / avg) * 100
                     direction = "↑" if diff_pct > 0 else "↓"
                     
-                    # 格式化输出
+                    # Format output
                     if 'Cost' in feat and 'Volatility' not in feat:
                         print(f"  • {feat}: ${value:,.0f} ({direction} {abs(diff_pct):.1f}% vs avg ${avg:,.0f})")
                     elif 'Margin' in feat:
                         print(f"  • {feat}: {value:.2f}% ({direction} {abs(diff_pct):.1f}% vs avg {avg:.2f}%)")
                     else:
                         print(f"  • {feat}: {value:,.2f} ({direction} {abs(diff_pct):.1f}% vs avg {avg:,.2f})")
-            
-            # 异常原因分析
+
+            # Reasons for outliers analysis
             print(f"\n  Anomaly Reasons:")
             reasons = []
             
@@ -274,7 +274,7 @@ class DBSCANOutlierDetector:
         return self.generate_outlier_report()
     
     def generate_outlier_report(self):
-        """生成异常州摘要报告"""
+        """Generate outlier states summary report"""
         if len(self.outlier_states) == 0:
             return None
         
@@ -282,7 +282,7 @@ class DBSCANOutlierDetector:
         global_means = self.state_features[self.feature_columns].mean()
         
         for _, outlier in self.outlier_states.iterrows():
-            # 计算最显著的异常特征
+            # Calculate most significant anomaly feature
             max_diff = 0
             max_feat = None
             
@@ -315,12 +315,12 @@ class DBSCANOutlierDetector:
         return report_df
     
     def compare_with_kmeans(self):
-        """对比DBSCAN与K-Means的聚类结果"""
+        """Comparison: DBSCAN vs K-Means Clustering Results"""
         print("\n" + "="*80)
         print("Comparison: DBSCAN vs K-Means")
         print("="*80)
-        
-        # 运行K-Means作为对比
+
+        # Run K-Means as Comparison
         kmeans = KMeans(n_clusters=4, random_state=42, n_init=10)
         kmeans_labels = kmeans.fit_predict(self.features_scaled)
         
@@ -340,13 +340,13 @@ class DBSCANOutlierDetector:
         if n_outliers > 0:
             print(f"  Outliers: {n_outliers} states")
         
-        # 分析差异
+        # Analyze the differences
         print("\nKey Differences:")
         if n_outliers > 0:
             print(f"  ✓ DBSCAN identified {n_outliers} states as outliers")
             print(f"    (K-Means forced them into normal clusters)")
-            
-            # 看这些异常州在K-Means中被分到了哪里
+
+            # Check where these outlier states were assigned in K-Means
             for _, outlier in self.outlier_states.iterrows():
                 state = outlier['State']
                 kmeans_cluster = self.state_features[self.state_features['State']==state]['KMeans_Label'].values[0]
@@ -356,7 +356,7 @@ class DBSCANOutlierDetector:
             print("    Both methods agree on data structure")
     
     def visualize_results(self, k_distances, output_dir='visualizations'):
-        """可视化异常检测结果"""
+        """Visualization: Outlier Detection Results"""
         output_path = Path(output_dir)
         output_path.mkdir(exist_ok=True)
         
@@ -364,14 +364,14 @@ class DBSCANOutlierDetector:
         print("Generating Visualizations")
         print("="*80)
         
-        # 创建大图
+        # Create large figure
         fig = plt.figure(figsize=(20, 16))
         gs = fig.add_gridspec(3, 3, hspace=0.6, wspace=0.3)
         
         n_clusters = len(set(self.labels)) - (1 if -1 in self.labels else 0)
         n_outliers = list(self.labels).count(-1)
         
-        # 1. K-distance图（用于选择eps）
+        # 1. K-distance graph (for selecting eps)
         ax1 = fig.add_subplot(gs[0, 0])
         ax1.plot(range(len(k_distances)), k_distances, 'b-', linewidth=1.5)
         ax1.axhline(y=self.dbscan.eps, color='r', linestyle='--', linewidth=2, 
@@ -381,11 +381,11 @@ class DBSCANOutlierDetector:
         ax1.set_title('K-Distance Plot for eps Selection', fontsize=13, fontweight='bold')
         ax1.legend()
         ax1.grid(True, alpha=0.3)
-        
-        # 2. DBSCAN聚类结果（PCA 2D）
+
+        # 2. DBSCAN Clustering Results (PCA 2D)
         ax2 = fig.add_subplot(gs[0, 1:])
-        
-        # 绘制正常聚类
+
+        # Plot normal clusters
         colors = plt.cm.tab10(np.linspace(0, 1, max(n_clusters, 1)))
         for cluster_id in range(n_clusters):
             mask = self.labels == cluster_id
@@ -393,21 +393,21 @@ class DBSCANOutlierDetector:
             ax2.scatter(cluster_data['PCA1'], cluster_data['PCA2'],
                        c=[colors[cluster_id]], label=f'Cluster {cluster_id}',
                        s=100, alpha=0.6, edgecolors='black', linewidth=1)
-            
-            # 添加州名（较小字体）
+
+            # Add state names (smaller font)
             for _, row in cluster_data.iterrows():
                 ax2.annotate(row['State'], (row['PCA1'], row['PCA2']),
                            fontsize=7, alpha=0.7, ha='center')
-        
-        # 绘制异常点（红色X，大号）
+
+        # Plot outliers (red X, large size)
         if n_outliers > 0:
             outlier_data = self.state_features[self.labels == -1]
             ax2.scatter(outlier_data['PCA1'], outlier_data['PCA2'],
                        c='red', marker='X', s=400, linewidths=3,
                        label=f'Outliers ({n_outliers})', zorder=10,
                        edgecolors='darkred')
-            
-            # 异常州名（大号加粗）
+
+            # Add state names (larger font, bold)
             for _, row in outlier_data.iterrows():
                 ax2.annotate(row['State'], (row['PCA1'], row['PCA2']),
                            fontsize=12, fontweight='bold', ha='center',
@@ -421,8 +421,8 @@ class DBSCANOutlierDetector:
                      fontsize=13, fontweight='bold')
         ax2.legend(loc='best', fontsize=10)
         ax2.grid(True, alpha=0.3)
-        
-        # 3. 对比K-Means（如果有）
+
+        # 3. Comparison: K-Means (if available)
         if 'KMeans_Label' in self.state_features.columns:
             ax3 = fig.add_subplot(gs[1, 0])
             
@@ -431,8 +431,8 @@ class DBSCANOutlierDetector:
                 cluster_data = self.state_features[mask]
                 ax3.scatter(cluster_data['PCA1'], cluster_data['PCA2'],
                            label=f'K-Means C{i}', s=80, alpha=0.5)
-            
-            # 标记DBSCAN异常点
+
+            # Mark DBSCAN outliers
             if n_outliers > 0:
                 outlier_data = self.state_features[self.labels == -1]
                 ax3.scatter(outlier_data['PCA1'], outlier_data['PCA2'],
@@ -441,36 +441,36 @@ class DBSCANOutlierDetector:
             
             ax3.set_xlabel('PC1', fontsize=9, fontweight='bold')
             ax3.set_ylabel('PC2', fontsize=9, fontweight='bold')
-            # 手动设置两行标题，避免重叠 - 降低位置避免与右侧图重叠
+            # Manually set two rows of titles to avoid overlapping - Lower the position to prevent overlapping with the image on the right
             ax3.text(0.5, 1.13, 'K-Means Clustering', transform=ax3.transAxes,
                     fontsize=9, fontweight='bold', ha='center')
             ax3.text(0.5, 1.04, '(for comparison)', transform=ax3.transAxes,
                     fontsize=7, ha='center', style='italic')
             ax3.legend(fontsize=7, loc='upper right')
             ax3.grid(True, alpha=0.3)
-        
-        # 4-6. 异常州特征对比（如果有异常）
+
+        # 4-6. Outlier Feature Comparison (if outliers exist)
         if n_outliers > 0:
-            # 选择3个最重要的特征
+            # Select 3 key features
             key_features = ['Total_Cost_Mean', 'Profit_Margin', 'Institution_Count']
             feature_titles = ['Total Cost Mean', 'Profit Margin', 'Institution Count']
             
             for idx, (feat, title) in enumerate(zip(key_features, feature_titles)):
                 ax = fig.add_subplot(gs[1, idx])  # 修正：使用gs[1, idx]而不是gs[1, idx+1]
                 
-                # 正常州的分布（箱线图）
+                # Normal State Distribution (Box Plot)
                 normal_data = self.state_features[self.labels != -1][feat].values
                 outlier_data_feat = self.outlier_states[feat].values
                 
                 bp = ax.boxplot([normal_data], positions=[1], widths=0.6,
                                patch_artist=True, showfliers=False)
                 bp['boxes'][0].set_facecolor('lightblue')
-                
-                # 异常州的值（红点）
+
+                # Outlier states' values (red dots)
                 for i, val in enumerate(outlier_data_feat):
                     ax.scatter([1], [val], c='red', s=200, marker='X', 
                              linewidths=2, zorder=10)
-                    # 标注州名
+                    # Add state names
                     state_name = self.outlier_states.iloc[i]['State']
                     ax.annotate(state_name, (1, val), xytext=(1.15, val),
                               fontsize=8, fontweight='bold', color='red')
@@ -478,15 +478,15 @@ class DBSCANOutlierDetector:
                 ax.set_xticks([1])
                 ax.set_xticklabels(['All States'], fontsize=8)
                 ax.set_ylabel('Value', fontsize=8, fontweight='bold')
-                # 手动设置两行标题 - 提高位置避免与左侧图重叠
+                # Manually set two rows of titles to avoid overlapping - Raise the position to prevent overlapping with the image on the left
                 ax.text(0.5, 1.16, title, transform=ax.transAxes,
                        fontsize=9, fontweight='bold', ha='center')
                 ax.text(0.5, 1.06, 'Distribution', transform=ax.transAxes,
                        fontsize=7, ha='center')
                 ax.tick_params(axis='y', labelsize=8)
                 ax.grid(True, alpha=0.3, axis='y')
-        
-        # 7. 聚类统计饼图
+
+        # 7. Clustering Statistics Pie Chart
         ax7 = fig.add_subplot(gs[2, 0])
         
         sizes = []
@@ -507,19 +507,19 @@ class DBSCANOutlierDetector:
         ax7.pie(sizes, labels=labels_pie, autopct='%1.1f%%',
                colors=colors_pie, startangle=90, textprops={'fontsize': 9})
         ax7.set_title('DBSCAN Cluster Distribution', fontsize=10, fontweight='bold', pad=10)
-        
-        # 8. 异常州雷达图（如果有异常）
+
+        # 8. Outlier States Radar Chart (if outliers exist)
         if n_outliers > 0 and len(self.outlier_states) <= 5:
             ax8 = fig.add_subplot(gs[2, 1:], projection='polar')
-            
-            # 标准化特征到0-1范围
+
+            # Standardize features to 0-1 range
             feat_min = self.state_features[self.feature_columns].min()
             feat_max = self.state_features[self.feature_columns].max()
             
             angles = np.linspace(0, 2 * np.pi, len(self.feature_columns), endpoint=False).tolist()
             angles += angles[:1]
-            
-            # 平均州轮廓
+
+            # Average State Profile
             avg_profile = []
             for feat in self.feature_columns:
                 avg_val = self.state_features[feat].mean()
@@ -530,8 +530,8 @@ class DBSCANOutlierDetector:
             ax8.plot(angles, avg_profile, 'o-', linewidth=2, label='Average State',
                     color='gray', alpha=0.5)
             ax8.fill(angles, avg_profile, alpha=0.1, color='gray')
-            
-            # 每个异常州
+
+            # Each outlier state's profile
             outlier_colors = ['red', 'orange', 'purple', 'brown', 'pink']
             for i, (_, outlier) in enumerate(self.outlier_states.iterrows()):
                 profile = []
@@ -556,7 +556,7 @@ class DBSCANOutlierDetector:
         plt.suptitle(f'DBSCAN Outlier Detection Analysis ({n_outliers} Outlier States Identified)', 
                     fontsize=13, fontweight='bold', y=0.99)
         
-        # 保存
+        # Save
         save_path = output_path / '12_DBSCAN_Outlier_Detection.png'
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
@@ -566,13 +566,13 @@ class DBSCANOutlierDetector:
 
 
 def main():
-    """主函数"""
+    """Main function"""
     print("="*80)
     print("DBSCAN OUTLIER DETECTION MODULE")
     print("Task: Identify anomalous states in healthcare cost patterns")
     print("="*80)
     
-    # 加载数据
+    # Load data
     print("\nLoading data...")
     base_path = Path(__file__).parent / 'Home Health Agency Cost Report'
     
@@ -586,7 +586,7 @@ def main():
     
     combined = pd.concat([data_2020, data_2021, data_2022], ignore_index=True)
     
-    # 数据清洗（与其他模块保持一致）
+    # Data cleaning (consistent with other modules)
     total_cols = len(combined.columns)
     missing_pct = (combined.isnull().sum(axis=1) / total_cols) * 100
     combined = combined[missing_pct <= 50].copy()
@@ -594,34 +594,34 @@ def main():
     print(f"✓ Data loaded: {len(combined):,} records")
     print(f"✓ Years: 2020-2022")
     print(f"✓ States: {combined['State Code'].nunique()}")
-    
-    # 创建异常检测器
+
+    # Create Outlier detection器
     detector = DBSCANOutlierDetector(combined)
     
-    # 1. 特征准备
+    # 1. Feature preparation
     detector.prepare_features()
     
-    # 2. 优化eps参数
+    # 2. Optimize eps parameter
     k_distances, recommended_eps = detector.optimize_eps(k=3)
     
-    # 3. 执行异常检测
-    # 可以手动调整eps和min_samples
-    # eps越小，越严格（更多异常）
-    # min_samples越大，需要更多邻居才算正常群组
+    # 3. Execute Outlier detection
+    # EPS and min_samples can be adjusted manually
+    # The smaller the eps value, the stricter the tolerance (resulting in more exceptions)
+    # The larger the min_samples, the more neighbors are needed to form a normal group
     outliers = detector.detect_outliers(eps=recommended_eps, min_samples=3)
     
-    # 4. 分析异常州
+    # 4. Analyze outlier states
     if len(outliers) > 0:
         outlier_report = detector.analyze_outliers()
     
-    # 5. 对比K-Means
+    # 5. ComparisonK-Means
     detector.compare_with_kmeans()
     
-    # 6. 可视化
+    # 6. Visualization
     output_path = base_path / 'visualizations'
     detector.visualize_results(k_distances, output_path)
     
-    # 7. 保存报告
+    # 7. Save report
     report_path = output_path / 'outlier_states_report.txt'
     with open(report_path, 'w', encoding='utf-8') as f:
         f.write("="*80 + "\n")
@@ -670,7 +670,7 @@ def main():
     print("="*80)
     
     if n_outliers > 0:
-        print(f"\n🚨 Key Finding: {n_outliers} outlier states identified")
+        print(f"\n Key Finding: {n_outliers} outlier states identified")
         print(f"   These states show significantly different patterns and may require:")
         print(f"   • Special management strategies")
         print(f"   • Custom predictive models")

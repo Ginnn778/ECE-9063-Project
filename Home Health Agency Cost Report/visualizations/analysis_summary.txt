@@ -1,48 +1,48 @@
 ================================================================================
-家庭医疗机构成本报告数据分析汇总
-分析时间: 2020-2022
+Home Health Agency Cost Report Data AnalysisSummary
+Analysis Period: 2020-2022
 ================================================================================
 
-一、数据概览
+1. Data Overview
 --------------------------------------------------------------------------------
-总记录数: 15,644
-2020年: 9,435 条
-2021年: 10,379 条
-2022年: 10,564 条
-涉及州数: 55
-机构总数: 6,264
+Total records: 15,644
+2020: 9,435 records
+2021: 10,379 records
+2022: 10,564 records
+Number of States: 55
+Total Institutions: 6,264
 
-二、成本分析
+2. Cost Analysis
 --------------------------------------------------------------------------------
-三年总成本: $36.47 十亿美元
-平均成本: $2,331,105.29
-成本中位数: $1,694,868.50
+Three-year Total Cost: $36.47 Billion USD
+Average Cost: $2,331,105.29
+Median Cost: $1,694,868.50
 
-三、访问量分析
+3. Visitor Traffic Analysis
 --------------------------------------------------------------------------------
-Medicare总访问量: 123.27 百万次
-平均每机构访问量: 7,880 次
-每次访问平均成本: $295.84
+Total Medicare Visits: 123.27 Million
+Average Visits per Institution: 7,880 Visits
+Average Cost per Visit: $295.84
 
-四、盈利分析
+4. Profit Analysis
 --------------------------------------------------------------------------------
-盈利机构: 10,162 (65.0%)
-亏损机构: 5,482 (35.0%)
-平均净收益: $240,695.99
+Profitable Institutions: 10,162 (65.0%)
+Unprofitable Institutions: 5,482 (35.0%)
+Average Net Income: $240,695.99
 
-五、TOP10州 (按机构数量)
+5. TOP10 States (By Institution Count)
 --------------------------------------------------------------------------------
- 1. CA: 2,781 个机构
- 2. TX: 2,296 个机构
- 3. FL: 1,450 个机构
- 4. IL: 842 个机构
- 5. MI: 593 个机构
- 6. OH: 557 个机构
- 7. OK: 505 个机构
- 8. LA: 431 个机构
- 9. PA: 423 个机构
-10. VA: 417 个机构
+ 1. CA: 2,781 Institutions
+ 2. TX: 2,296 Institutions
+ 3. FL: 1,450 Institutions
+ 4. IL: 842 Institutions
+ 5. MI: 593 Institutions
+ 6. OH: 557 Institutions
+ 7. OK: 505 Institutions
+ 8. LA: 431 Institutions
+ 9. PA: 423 Institutions
+10. VA: 417 Institutions
 
 ================================================================================
-分析完成！详细图表请查看可视化文件。
+Analysis Completed! Please refer to the Visualization file for detailed charts.
 ================================================================================

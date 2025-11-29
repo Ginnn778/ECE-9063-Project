@@ -7,7 +7,110 @@
 
 ---
 
-## 📋 Report Structure Overview (Total: ~15-20 pages)
+## � TABLE OF CONTENTS
+
+### FRONT MATTER
+- [Abstract](#1-abstract-150-words-12分中的3分) (~150 words)
+
+### MAIN SECTIONS
+1. [**INTRODUCTION**](#2-introduction-2-3-pages-12分中的3分) (2-3 pages)
+   - 1.1 [Context and Motivation](#21-context-and-motivation)
+   - 1.2 [Problem Definition](#22-problem-definition)
+   - 1.3 [Importance and Relevance](#23-importance-and-relevance)
+   - 1.4 [Approach Overview](#24-approach-overview)
+   - 1.5 [Report Structure](#25-report-structure)
+
+2. [**BACKGROUND AND RELATED WORK**](#3-background-and-related-work-3-4-pages-12分) (3-4 pages)
+   - 2.1 [Background](#31-background-2-pages)
+     - 2.1.1 Linear Regression
+     - 2.1.2 Random Forest
+     - 2.1.3 Neural Networks (MLP) - Advanced Technique ⭐
+     - 2.1.4 K-Means Clustering
+     - 2.1.5 DBSCAN
+     - 2.1.6 Evaluation Metrics
+   - 2.2 [Related Work](#32-related-work-15-2-pages---mandatory) (1.5-2 pages) - **MANDATORY**
+     - Paper 1: Healthcare Cost Prediction
+     - Paper 2: Clustering in Healthcare
+     - Paper 3: Anomaly Detection
+     - Paper 4-5: Additional Recent Work (2024-2025)
+
+3. [**METHODOLOGY**](#4-methodology-5-6-pages-20分---核心章节) (5-6 pages) ⭐ **CORE SECTION**
+   - 3.1 [Data Description & Preprocessing](#41-data-description--preprocessing-15-pages)
+     - 3.1.1 Dataset Overview
+     - 3.1.2 Data Cleaning Process (4 Steps)
+     - 3.1.3 Data Splitting Strategy
+   - 3.2 [Feature Engineering](#42-feature-engineering-15-pages)
+     - 3.2.1 Feature Selection (8 Core Features)
+     - 3.2.2 Feature Justification
+     - 3.2.3 Feature Scaling
+   - 3.3 [Models & Techniques](#43-models--techniques-25-pages)
+     - 3.3.1 Baseline: Linear Regression
+     - 3.3.2 Ensemble: Random Forest (Overfitting Mitigation)
+     - 3.3.3 Advanced: Neural Network (MLP) (Overfitting Mitigation) ⭐
+     - 3.3.4 K-Means Clustering
+     - 3.3.5 DBSCAN Anomaly Detection
+   - 3.4 [Validation & Evaluation](#44-validation--evaluation-05-page)
+     - 3.4.1 Validation Strategy
+     - 3.4.2 Evaluation Metrics Definition
+
+4. [**RESULTS & ANALYSIS**](#5-results--analysis-4-5-pages-20分---关键章节) (4-5 pages) ⭐ **KEY SECTION**
+   - 4.1 [Cost Prediction Results](#51-cost-prediction-results-2-pages) (2 pages)
+     - 4.1.1 Model Performance Comparison
+     - 4.1.2 In-Depth Analysis (Why LR Outperformed?)
+     - 4.1.3 Feature Importance
+     - 4.1.4 Overfitting Mitigation Results
+   - 4.2 [Clustering Results](#52-clustering-results-15-pages) (1.5 pages)
+     - 4.2.1 Optimal Cluster Selection (k=4)
+     - 4.2.2 Cluster Characteristics (4 Market Groups)
+     - 4.2.3 Business Insights
+   - 4.3 [Anomaly Detection Results](#53-anomaly-detection-results-1-page) (1 page)
+     - 4.3.1 Identified Outliers (GU, NJ, NM, NY)
+     - 4.3.2 DBSCAN vs K-Means Comparison
+     - 4.3.3 Root Cause Analysis
+   - 4.4 [Visualization Summary](#54-visualization-summary-05-page) (0.5 page)
+
+5. [**CONCLUSIONS**](#6-conclusions-15-2-pages-12分中的3分) (1.5-2 pages)
+   - 5.1 [Summary of Approach and Results](#61-summary-of-approach-and-results)
+   - 5.2 [Most Significant Findings](#62-most-significant-findings)
+   - 5.3 [Limitations](#63-limitations)
+   - 5.4 [Future Work](#64-future-work)
+
+6. [**REFERENCES**](#7-references-1-2-pages-12分中的3分) (1-2 pages)
+   - Academic Papers (2024-2025)
+   - Technical Documentation
+   - Books
+
+### SUPPLEMENTARY MATERIALS
+7. [**APPENDIX**](#8-appendix-optional-不计入页数) (Optional, not counted in page limit)
+   - Appendix A: Additional Visualizations
+   - Appendix B: Code Snippets
+   - Appendix C: Hyperparameter Tuning Details
+   - Appendix D: Statistical Tests
+
+---
+
+## 📊 Quick Reference
+
+**Total Pages:** 17-23 pages (excluding appendix)
+
+**Grading Breakdown (80 points for written report):**
+- Abstract + Introduction + Conclusions + References: **12 points** (12%)
+- Background and Related Work: **12 points** (12%)
+- Methodology: **20 points** (20%) ⭐
+- Results & Analysis: **20 points** (20%) ⭐
+- Code & Reproducibility: **16 points** (16%)
+
+**Key Requirements Met:**
+- ✅ Data Preprocessing (Section 3.1)
+- ✅ Feature Engineering (Section 3.2)
+- ✅ Advanced Technique: Neural Networks (Section 3.3.3) ⭐
+- ✅ Model Evaluation (Section 3.4)
+- ✅ Comparative Analysis (Section 4.1)
+- ✅ Related Work: 3-5 papers from 2024-2025 (Section 2.2) 📚
+
+---
+
+## �📋 Report Structure Overview (Total: ~15-20 pages)
 
 ---
 

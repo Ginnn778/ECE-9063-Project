@@ -1,17 +1,17 @@
 """
-家庭医疗机构成本报告数据分析
-复杂数据分析与可视化
+Home Health Agency Cost Report Data Analysis
+Complex Data Analysis and Visualization
 """
 
 import sys
 import os
 
-# 首先检查并安装必要的包
+# First check and install necessary packages
 try:
     import pandas as pd
     import numpy as np
     import matplotlib
-    matplotlib.use('Agg')  # 使用非交互式后端
+    matplotlib.use('Agg')  # Use non-interactive backend
     import matplotlib.pyplot as plt
     import seaborn as sns
     from pathlib import Path
@@ -20,11 +20,11 @@ try:
 
     from predictive_modeling import train_models_for_custom_target
     
-    # 设置英文字体
+    # Set English font
     plt.rcParams['font.family'] = 'Arial'
     plt.rcParams['axes.unicode_minus'] = False
     
-    # 设置样式
+    # Set style
     sns.set_style("whitegrid")
     sns.set_palette("husl")
     
@@ -77,30 +77,30 @@ class HealthcareAnalysis:
         original_rows = len(self.combined_data)
         print(f"Original records: {original_rows:,}")
         
-        # ===== 数据质量评估 - 清洗前 =====
+        # ===== Data Quality Assessment - Before Cleaning =====
         print("\n" + "-"*80)
         print("DATA QUALITY METRICS - BEFORE CLEANING")
         print("-"*80)
         
-        # 计算清洗前的质量指标
+        # Calculate quality metrics before cleaning
         total_columns = len(self.combined_data.columns)
         total_cells = original_rows * total_columns
         
-        # 1. 整体缺失率
+        # 1. Overall missing rate
         total_missing_before = self.combined_data.isnull().sum().sum()
         missing_rate_before = (total_missing_before / total_cells) * 100
         
-        # 2. 数据完整性（非缺失率）
+        # 2. Data completeness（Non-missing rate）
         completeness_before = 100 - missing_rate_before
         
-        # 3. 每列平均缺失率
+        # 3. Average missing rate per column
         column_missing_before = self.combined_data.isnull().mean() * 100
         avg_column_missing_before = column_missing_before.mean()
         
-        # 4. 完全空行数量
+        # 4. Number of completely empty rows
         completely_empty_rows_before = (self.combined_data.isnull().sum(axis=1) == total_columns).sum()
         
-        # 5. 关键列缺失情况
+        # 5. Missing values in key columns
         key_columns = ['Total Cost', 'Total, Medicare Title XVIII Visits', 
                       'Net Income or Loss for the period (line 18 plus line 32)', 'State Code']
         key_columns_available = [col for col in key_columns if col in self.combined_data.columns]
@@ -275,7 +275,7 @@ class HealthcareAnalysis:
         # 10. Reset index
         self.combined_data.reset_index(drop=True, inplace=True)
         
-        # ===== 数据质量评估 - 清洗后 =====
+        # ===== Data Quality Assessment - After Cleaning =====
         print("\n" + "-"*80)
         print("DATA QUALITY METRICS - AFTER CLEANING")
         print("-"*80)
@@ -284,21 +284,21 @@ class HealthcareAnalysis:
         final_columns = len(self.combined_data.columns)
         final_total_cells = final_rows * final_columns
         
-        # 1. 整体缺失率
+        # 1. Overall missing rate
         total_missing_after = self.combined_data.isnull().sum().sum()
         missing_rate_after = (total_missing_after / final_total_cells) * 100
         
-        # 2. 数据完整性
+        # 2. Data completeness
         completeness_after = 100 - missing_rate_after
         
-        # 3. 每列平均缺失率
+        # 3. Average missing rate per column
         column_missing_after = self.combined_data.isnull().mean() * 100
         avg_column_missing_after = column_missing_after.mean()
         
-        # 4. 完全空行数量
+        # 4. Number of completely empty rows
         completely_empty_rows_after = (self.combined_data.isnull().sum(axis=1) == final_columns).sum()
         
-        # 5. 关键列缺失情况
+        # 5. Missing values in key columns
         key_missing_after = self.combined_data[key_columns_available].isnull().sum().sum() if key_columns_available else 0
         key_total_cells_after = len(self.combined_data) * len(key_columns_available)
         key_missing_rate_after = (key_missing_after / key_total_cells_after * 100) if key_total_cells_after > 0 else 0
@@ -312,7 +312,7 @@ class HealthcareAnalysis:
         print(f"4. Completely Empty Rows: {completely_empty_rows_after:,}")
         print(f"5. Key Columns Missing Rate: {key_missing_rate_after:.2f}%")
         
-        # ===== 清洗效果对比 =====
+        # ===== Cleaning Effect Comparison =====
         print("\n" + "="*80)
         print("DATA CLEANING IMPROVEMENT SUMMARY")
         print("="*80)
@@ -320,7 +320,7 @@ class HealthcareAnalysis:
         removed_rows = original_rows - final_rows
         removal_percentage = (removed_rows / original_rows) * 100
         
-        # 计算改善幅度
+        # Calculate improvement
         missing_rate_improvement = missing_rate_before - missing_rate_after
         completeness_improvement = completeness_after - completeness_before
         key_missing_improvement = key_missing_rate_before - key_missing_rate_after
@@ -338,7 +338,7 @@ class HealthcareAnalysis:
         print(f"  Empty Rows: {completely_empty_rows_before:,} → {completely_empty_rows_after:,}")
         print(f"  Key Columns Missing: {key_missing_rate_before:.2f}% → {key_missing_rate_after:.2f}% (improved {key_missing_improvement:.2f}%)")
         
-        # 质量评级
+        # Quality rating
         if completeness_after >= 95:
             quality_grade = "A+ (Excellent)"
         elif completeness_after >= 90:
@@ -413,7 +413,7 @@ class HealthcareAnalysis:
         for name, value in sorted(avg_costs.items(), key=lambda x: x[1], reverse=True):
             print(f"{name}: ${value:,.2f}")
         
-        # 按年份分析成本趋势
+        # Analyze cost trend by year
         yearly_costs = cost_data.groupby('Year')[list(cost_components.values())].mean()
         
         return cost_data, avg_costs, yearly_costs
@@ -1036,13 +1036,13 @@ class HealthcareAnalysis:
             'PEP': 'PEP Episodes-Total Visits'
         }
         
-        # 0. 如果有 episode_prediction_table，就提前整理一下预测结果，后面两个子图要用
+        # 0. If there is episode_prediction_table，prepare prediction results in advance，needed for following subplots
         pred_df = getattr(self, 'episode_prediction_table', None)
         has_pred = isinstance(pred_df, pd.DataFrame) and (len(pred_df) > 0)
         pred_total_map = {}
         pred_avg_map = {}
         if has_pred:
-            # 按 Episode Type 选 Test RMSE 最小的那一行，认为是该类型的“最佳模型预测”
+            # By Episode Type Select Test RMSE the row with minimum，considered as the type“best model prediction”
             best = (pred_df
                     .sort_values(['Episode Type', 'Test RMSE'])
                     .groupby('Episode Type', as_index=False)
@@ -1052,7 +1052,7 @@ class HealthcareAnalysis:
             pred_avg_map = dict(zip(best['Episode Type'],
                                     best['Predicted Avg Charge per Episode (Test)']))
         
-        # 1. Episode Type 分布（保持原来的饼图）
+        # 1. Episode Type Distribution（Keep original pie chart）
         episode_totals = []
         episode_labels = []
         for name, col in episode_types.items():
@@ -1066,7 +1066,7 @@ class HealthcareAnalysis:
                        startangle=90, colors=colors)
         axes[0, 0].set_title('Episode Type Distribution', fontsize=12, fontweight='bold')
         
-        # 2. 年度 Episodes 趋势（保持原来的折线图）
+        # 2. Annual Episodes Trend（Keep original line chart）
         yearly_episodes = episode_data.groupby('Year')[list(episode_types.values())].sum()
         yearly_episodes.columns = list(episode_types.keys())
         yearly_episodes.plot(kind='line', ax=axes[0, 1], marker='o', linewidth=2)
@@ -1075,7 +1075,7 @@ class HealthcareAnalysis:
         axes[0, 1].set_ylabel('Number of Episodes')
         axes[0, 1].legend(title='Type')
         
-        # 3. Total Charges by Episode Type（左下：实际 + 预测）
+        # 3. Total Charges by Episode Type（bottom left：Actual + Prediction）
         charge_types = {
             'Full Episodes (No Outliers)': 'Full Episodes without Outliers-Total Charges',
             'Full Episodes (With Outliers)': 'Full Episodes with Outliers-Total Charges',
@@ -1087,7 +1087,7 @@ class HealthcareAnalysis:
         charge_labels = []
         for name, col in charge_types.items():
             if col in episode_data.columns:
-                total = episode_data[col].sum() / 1e9  # 转成 Billion USD
+                total = episode_data[col].sum() / 1e9  # Convert to Billion USD
                 if total > 0:
                     actual_totals.append(total)
                     charge_labels.append(name)
@@ -1095,13 +1095,13 @@ class HealthcareAnalysis:
         x = np.arange(len(actual_totals))
         width = 0.35
         
-        # 实际总收费
+        # Actual total charge
         axes[1, 0].bar(x - (width/2 if has_pred else 0), actual_totals,
                        width if has_pred else 0.6,
                        color=colors[:len(actual_totals)],
                        label='Actual Total Charge')
         
-        # 如果有预测结果，再画一组 Predicted Total Charge
+        # If there isprediction results，draw another set of Predicted Total Charge
         if has_pred:
             pred_totals = []
             for lbl in charge_labels:
@@ -1127,7 +1127,7 @@ class HealthcareAnalysis:
                                     ha='center', va='bottom', fontsize=8)
             axes[1, 0].legend()
         
-        # 4. Average Charge per Episode（右下：实际 + 预测）
+        # 4. Average Charge per Episode（bottom right：Actual + Prediction）
         avg_charges = []
         avg_labels = []
         for (e_name, e_col), (c_name, c_col) in zip(episode_types.items(), charge_types.items()):
@@ -1141,13 +1141,13 @@ class HealthcareAnalysis:
         y_pos = np.arange(len(avg_charges))
         
         if has_pred:
-            # 预测的平均收费，顺序与 avg_labels 对齐
+            # Average charge of prediction，Order aligned with avg_labels aligned
             pred_avgs = []
             for lbl in avg_labels:
                 val = pred_avg_map.get(lbl, np.nan)
                 pred_avgs.append(val if pd.notnull(val) else np.nan)
             
-            # 实际值 & 预测值做成并排水平柱状图
+            # Actual value & Prediction values side-by-side horizontal bar chart
             axes[1, 1].barh(y_pos - 0.2, avg_charges, height=0.4,
                             color=colors[:len(avg_charges)],
                             label='Actual Avg Charge')
@@ -1164,7 +1164,7 @@ class HealthcareAnalysis:
         axes[1, 1].set_xlabel('Average Charge (USD)')
         axes[1, 1].invert_yaxis()
         
-        # 在柱子末端标注数值
+        # Annotate values at bar ends
         for i, v in enumerate(avg_charges):
             axes[1, 1].text(v, y_pos[i] - (0.2 if has_pred else 0),
                             f'${v:,.0f}', va='center')
@@ -1187,7 +1187,7 @@ class HealthcareAnalysis:
         fig, axes = plt.subplots(2, 2, figsize=(16, 12))
         fig.suptitle('Institution Control Type Analysis', fontsize=16, fontweight='bold')
         
-        # Control type mapping - 修复：使用浮点数作为key
+        # Control type mapping - Fix: use float as key
         control_type_map = {
             1.0: 'Voluntary Nonprofit - Church',
             2.0: 'Voluntary Nonprofit - Private',
@@ -1204,20 +1204,20 @@ class HealthcareAnalysis:
         }
         
         control_data = self.combined_data.copy()
-        # 修复：直接使用浮点数映射，不转字符串
+        # Fix: use float mapping directly, do not convert to string
         control_data['Control_Type_Name'] = control_data['Type of Control'].map(control_type_map).fillna('Unknown')
         
         # 1. Institution Type Distribution Pie Chart
         type_counts = control_data['Control_Type_Name'].value_counts()
         total_count = type_counts.sum()
         
-        # 创建饼图但不显示百分比文字（百分比放在图例中）
+        # Create pie chart without percentage text（percentages in legend）
         wedges, texts = axes[0, 0].pie(
             type_counts.values, 
             startangle=90
         )
         
-        # 在下方添加图例，显示类型名称、数量和百分比
+        # Add legend below showing type names, counts and percentages
         legend_labels = [
             f'{name}: {count:,} ({count/total_count*100:.1f}%)' 
             for name, count in zip(type_counts.index, type_counts.values)
@@ -1232,7 +1232,7 @@ class HealthcareAnalysis:
             frameon=True,
             fancybox=True,
             shadow=True,
-            ncol=2  # 两列显示，节省空间
+            ncol=2  # Two columns display, save space
         )
         
         axes[0, 0].set_title('Institution Control Type Distribution', fontsize=12, fontweight='bold', pad=20)
@@ -1281,61 +1281,61 @@ class HealthcareAnalysis:
         print("✓ Institution Type Analysis chart generated")
     
     def generate_summary_report(self, output_path='visualizations'):
-        """生成汇总报告"""
+        """Generate summary report"""
         report_path = self.base_path / output_path / 'analysis_summary.txt'
         
         with open(report_path, 'w', encoding='utf-8') as f:
             f.write("="*80 + "\n")
-            f.write("家庭医疗机构成本报告数据分析汇总\n")
-            f.write("分析时间: 2020-2022\n")
+            f.write("Home Health Agency Cost Report Data AnalysisSummary\n")
+            f.write("Analysis Period: 2020-2022\n")
             f.write("="*80 + "\n\n")
             
-            # 数据概览
-            f.write("一、数据概览\n")
+            # Data Overview
+            f.write("1. Data Overview\n")
             f.write("-"*80 + "\n")
-            f.write(f"总记录数: {len(self.combined_data):,}\n")
-            f.write(f"2020年: {len(self.data_2020):,} 条\n")
-            f.write(f"2021年: {len(self.data_2021):,} 条\n")
-            f.write(f"2022年: {len(self.data_2022):,} 条\n")
-            f.write(f"涉及州数: {self.combined_data['State Code'].nunique()}\n")
-            f.write(f"机构总数: {self.combined_data['Provider CCN'].nunique():,}\n\n")
+            f.write(f"Total records: {len(self.combined_data):,}\n")
+            f.write(f"2020: {len(self.data_2020):,} records\n")
+            f.write(f"2021: {len(self.data_2021):,} records\n")
+            f.write(f"2022: {len(self.data_2022):,} records\n")
+            f.write(f"Number of States: {self.combined_data['State Code'].nunique()}\n")
+            f.write(f"Total Institutions: {self.combined_data['Provider CCN'].nunique():,}\n\n")
             
-            # 成本分析
+            # Cost Analysis
             cost_data = self.combined_data[self.combined_data['Total Cost'] > 0]
-            f.write("二、成本分析\n")
+            f.write("2. Cost Analysis\n")
             f.write("-"*80 + "\n")
-            f.write(f"三年总成本: ${cost_data['Total Cost'].sum()/1e9:.2f} 十亿美元\n")
-            f.write(f"平均成本: ${cost_data['Total Cost'].mean():,.2f}\n")
-            f.write(f"成本中位数: ${cost_data['Total Cost'].median():,.2f}\n\n")
+            f.write(f"Three-year Total Cost: ${cost_data['Total Cost'].sum()/1e9:.2f} Billion USD\n")
+            f.write(f"Average Cost: ${cost_data['Total Cost'].mean():,.2f}\n")
+            f.write(f"Median Cost: ${cost_data['Total Cost'].median():,.2f}\n\n")
             
-            # 访问量分析
+            # Visitor traffic analysis
             visit_data = self.combined_data[self.combined_data['Total, Medicare Title XVIII Visits'] > 0]
-            f.write("三、访问量分析\n")
+            f.write("3. Visitor Traffic Analysis\n")
             f.write("-"*80 + "\n")
-            f.write(f"Medicare总访问量: {visit_data['Total, Medicare Title XVIII Visits'].sum()/1e6:.2f} 百万次\n")
-            f.write(f"平均每机构访问量: {visit_data['Total, Medicare Title XVIII Visits'].mean():,.0f} 次\n")
-            f.write(f"每次访问平均成本: ${(cost_data['Total Cost'].sum() / visit_data['Total, Medicare Title XVIII Visits'].sum()):.2f}\n\n")
+            f.write(f"Total Medicare Visits: {visit_data['Total, Medicare Title XVIII Visits'].sum()/1e6:.2f} Million\n")
+            f.write(f"Average Visits per Institution: {visit_data['Total, Medicare Title XVIII Visits'].mean():,.0f} Visits\n")
+            f.write(f"Average Cost per Visit: ${(cost_data['Total Cost'].sum() / visit_data['Total, Medicare Title XVIII Visits'].sum()):.2f}\n\n")
             
-            # 盈利分析
+            # Profit Analysis
             financial_data = self.combined_data[
                 self.combined_data['Net Income or Loss for the period (line 18 plus line 32)'].notna()
             ]
             profitable = financial_data[financial_data['Net Income or Loss for the period (line 18 plus line 32)'] > 0]
-            f.write("四、盈利分析\n")
+            f.write("4. Profit Analysis\n")
             f.write("-"*80 + "\n")
-            f.write(f"盈利机构: {len(profitable):,} ({len(profitable)/len(financial_data)*100:.1f}%)\n")
-            f.write(f"亏损机构: {len(financial_data) - len(profitable):,} ({(len(financial_data) - len(profitable))/len(financial_data)*100:.1f}%)\n")
-            f.write(f"平均净收益: ${financial_data['Net Income or Loss for the period (line 18 plus line 32)'].mean():,.2f}\n\n")
-            
-            # TOP州
-            f.write("五、TOP10州 (按机构数量)\n")
+            f.write(f"Profitable Institutions: {len(profitable):,} ({len(profitable)/len(financial_data)*100:.1f}%)\n")
+            f.write(f"Unprofitable Institutions: {len(financial_data) - len(profitable):,} ({(len(financial_data) - len(profitable))/len(financial_data)*100:.1f}%)\n")
+            f.write(f"Average Net Income: ${financial_data['Net Income or Loss for the period (line 18 plus line 32)'].mean():,.2f}\n\n")
+
+            # TOP States
+            f.write("5. TOP10 States (By Institution Count)\n")
             f.write("-"*80 + "\n")
             top_states = self.combined_data.groupby('State Code')['Provider CCN'].count().sort_values(ascending=False).head(10)
             for i, (state, count) in enumerate(top_states.items(), 1):
-                f.write(f"{i:2d}. {state}: {count:,} 个机构\n")
-            
+                f.write(f"{i:2d}. {state}: {count:,} Institutions\n")
+
             f.write("\n" + "="*80 + "\n")
-            f.write("分析完成！详细图表请查看可视化文件。\n")
+            f.write("Analysis Completed! Please refer to the Visualization file for detailed charts.\n")
             f.write("="*80 + "\n")
         
         print(f"\n✓ Summary report saved to: {report_path}")

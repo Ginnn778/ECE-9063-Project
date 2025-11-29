@@ -1,7 +1,7 @@
 """
-预测建模模块 - 简化版
-时间序列预测：各州总成本趋势预测
-模型对比：神经网络 (MLP) vs 线性回归
+Predictive Modeling Module - Simplified Version
+Time Series Prediction: State-level Total Cost Trend Prediction
+Model Comparison: Neural Network (MLP) vs Linear Regression
 """
 
 import sys
@@ -14,12 +14,12 @@ from pathlib import Path
 import warnings
 warnings.filterwarnings('ignore')
 
-# 设置绘图样式
+# Set plot style
 plt.rcParams['font.family'] = 'Arial'
 plt.rcParams['axes.unicode_minus'] = False
 sns.set_style("whitegrid")
 
-# 检查并安装机器学习库
+# Check and install machine learning libraries
 try:
     from sklearn.preprocessing import StandardScaler
     from sklearn.linear_model import LinearRegression
@@ -34,7 +34,7 @@ except ImportError as e:
 
 
 class TimeSeriesPredictor:
-    """时间序列预测类"""
+    """Time series prediction class"""
     
     def __init__(self, data):
         self.data = data
@@ -44,15 +44,15 @@ class TimeSeriesPredictor:
         self.lr_model = None
         self.rf_model = None
         self.feature_cols = []
-        self.target_col = 'Total_Cost'  # 注意：聚合后的列名
+        self.target_col = 'Total_Cost'  # Note: Column name after aggregation
         
     def prepare_data(self):
-        """数据准备和特征工程"""
+        """Data preparation and feature engineering"""
         print("\n" + "="*80)
         print("Feature Engineering for Time Series Prediction")
         print("="*80)
         
-        # 按州和年份聚合数据
+        # Aggregate data by state and year
         state_yearly = self.data.groupby(['State Code', 'Year']).agg({
             'Total Cost': 'sum',
             'Total, Medicare Title XVIII Visits': 'sum',
@@ -69,27 +69,27 @@ class TimeSeriesPredictor:
         print(f"  Years: {state_yearly['Year'].nunique()}")
         print(f"  Total records: {len(state_yearly)}")
         
-        # 特征工程
+        # Feature engineering
         print("\n✓ Creating features...")
         
-        # 年份特征
+        # Year feature
         state_yearly['Year_Norm'] = (state_yearly['Year'] - 2020) / 2
         
-        # 计算比率特征
+        # Calculate ratio features
         state_yearly['Cost_Per_Visit'] = state_yearly['Total_Cost'] / (state_yearly['Medicare_Visits'] + 1)
         state_yearly['Cost_Per_Institution'] = state_yearly['Total_Cost'] / (state_yearly['Institution_Count'] + 1)
         state_yearly['Profit_Margin'] = state_yearly['Net_Income'] / (state_yearly['Total_Cost'] + 1)
         
-        # 州编码
+        # State encoding
         state_cost_avg = state_yearly.groupby('State')['Total_Cost'].mean()
         state_yearly['State_Cost_Level'] = state_yearly['State'].map(state_cost_avg)
         
-        # 填充缺失值
+        # Fill missing values
         state_yearly = state_yearly.fillna(0)
         
         self.prepared_data = state_yearly
         
-        # 特征列
+        # Feature columns
         self.feature_cols = [
             'Year_Norm',
             'Medicare_Visits',
@@ -107,21 +107,21 @@ class TimeSeriesPredictor:
         return state_yearly
     
     def train_models(self):
-        """训练模型"""
+        """Train models"""
         print("\n" + "="*80)
         print("Training Models")
         print("="*80)
         
-        # 准备数据
+        # Prepare data
         data = self.prepared_data.copy()
         X_raw = data[self.feature_cols].values
         y_raw= data[self.target_col].values
         
-        # 标准化特征和目标变量
+        # Standardize features and target variable
         X_scaled = self.scaler_X.fit_transform(X_raw)
         y_scaled = self.scaler_y.fit_transform(y_raw.reshape(-1, 1)).ravel()
         
-        # 划分数据集
+        # Split dataset
         split_idx = int(len(X_raw) * 0.8)
         X_train, X_test = X_scaled[:split_idx], X_scaled[split_idx:]
         y_train, y_test = y_scaled[:split_idx], y_scaled[split_idx:]
@@ -130,7 +130,7 @@ class TimeSeriesPredictor:
         
         print(f"\n✓ Data split: Train={len(X_train)}, Test={len(X_test)}")
         
-        # 训练线性回归
+        # Train linear regression
         print("\n" + "-"*80)
         print("Training Linear Regression...")
         self.lr_model = LinearRegression()
@@ -139,7 +139,7 @@ class TimeSeriesPredictor:
         lr_pred_train_scaled = self.lr_model.predict(X_train)
         lr_pred_test_scaled = self.lr_model.predict(X_test)
         
-        # 反标准化预测值
+        # Inverse transform predictions
         lr_pred_train_orig = self.scaler_y.inverse_transform(lr_pred_train_scaled.reshape(-1, 1)).ravel()
         lr_pred_test_orig = self.scaler_y.inverse_transform(lr_pred_test_scaled.reshape(-1, 1)).ravel()
         
@@ -158,24 +158,24 @@ class TimeSeriesPredictor:
         
         print(f"✓ Linear Regression - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:.4f}")
 
-        # Random Forest - 优化参数减少过拟合
+        # Random Forest - Optimized parameters to reduce overfitting
         print("\n" + "-"*80)
         print("Training Random Forest Regressor...")
 
         self.rf_model = RandomForestRegressor(
-            n_estimators=50,            # 减少树的数量：100→50（减少模型复杂度）
-            max_depth=5,                # 减少最大深度：8→5（更强的正则化）
-            min_samples_split=10,       # 增加分裂所需样本：5→10（防止过拟合）
-            min_samples_leaf=5,         # 增加叶节点最少样本：2→5（更保守）
-            max_features='sqrt',        # 限制特征选择（增加随机性，减少过拟合）
-            bootstrap=True,             # 使用bootstrap采样
-            oob_score=True,             # 使用袋外误差评估（额外验证）
+            n_estimators=50,            # Reduce number of trees：100→50（Reduce model complexity）
+            max_depth=5,                # Reduce max depth：8→5（Stronger regularization）
+            min_samples_split=10,       # Increase samples required for split：5→10（Prevent overfitting）
+            min_samples_leaf=5,         # Increase minimum samples per leaf：2→5（More conservative）
+            max_features='sqrt',        # Limit feature selection（Increase randomness, reduce overfitting）
+            bootstrap=True,             # Use bootstrap sampling
+            oob_score=True,             # Use out-of-bag error assessment（Additional validation）
             random_state=42,
             n_jobs=-1
         )
         self.rf_model.fit(X_train_rf,y_train_orig)
         
-        # 输出袋外得分（Out-of-Bag Score）用于检测过拟合
+        # Output out-of-bag score（Out-of-Bag Score）for overfitting detection
         if hasattr(self.rf_model, 'oob_score_'):
             print(f"  OOB Score (R²): {self.rf_model.oob_score_:.4f}")
 
@@ -198,28 +198,28 @@ class TimeSeriesPredictor:
         print(f"Random Forest - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:,.4f}")
 
 
-        # 训练神经网络 - 优化参数减少过拟合
+        # Train neural network - Optimized parameters to reduce overfitting
         print("\n" + "-"*80)
         print("Training Neural Network (MLP)...")
         self.nn_model = MLPRegressor(
-            hidden_layer_sizes=(32, 16),    # 减小网络：(128,64,32)→(32,16)（降低复杂度）
+            hidden_layer_sizes=(32, 16),    # Reduce network size：(128,64,32)→(32,16)（Reduce complexity）
             activation='relu',
             solver='adam',
-            alpha=0.01,                     # 增强L2正则化：0.001→0.01（10倍惩罚）
-            learning_rate='adaptive',       # 自适应学习率（更稳定训练）
+            alpha=0.01,                     # Strengthen L2 regularization：0.001→0.01（10times penalty）
+            learning_rate='adaptive',       # Adaptive learning rate（More stable training）
             learning_rate_init=0.001,
-            max_iter=500,                   # 减少迭代：1000→500（防止过拟合）
-            early_stopping=True,            # 保持早停
+            max_iter=500,                   # Reduce iterations：1000→500（Prevent overfitting）
+            early_stopping=True,            # Keep early stopping
             validation_fraction=0.2,
-            n_iter_no_change=30,            # 更激进的早停：50→30
-            tol=1e-4,                       # 增加容忍度（更早停止）
+            n_iter_no_change=30,            # More aggressive early stopping：50→30
+            tol=1e-4,                       # Increase tolerance（Stop earlier）
             random_state=42,
             verbose=False
         )
         
         self.nn_model.fit(X_train, y_train)
         
-        # 输出训练信息
+        # Output training information
         if hasattr(self.nn_model, 'n_iter_'):
             print(f"  Converged after {self.nn_model.n_iter_} iterations")
         if hasattr(self.nn_model, 'best_loss_') and self.nn_model.best_loss_ is not None:
@@ -228,7 +228,7 @@ class TimeSeriesPredictor:
         nn_pred_train = self.nn_model.predict(X_train)
         nn_pred_test = self.nn_model.predict(X_test)
         
-        # 反标准化预测值
+        # Inverse transform predictions
         nn_pred_train_orig = self.scaler_y.inverse_transform(nn_pred_train.reshape(-1, 1)).ravel()
         nn_pred_test_orig = self.scaler_y.inverse_transform(nn_pred_test.reshape(-1, 1)).ravel()
         
@@ -251,7 +251,7 @@ class TimeSeriesPredictor:
         return self.results
     
     def compare_models(self):
-        """对比模型"""
+        """Compare models"""
         print("\n" + "="*80)
         print("MODEL COMPARISON")
         print("="*80)
@@ -313,7 +313,7 @@ class TimeSeriesPredictor:
         return comparison
     
     def visualize_results(self, output_dir='visualizations'):
-        """可视化结果"""
+        """Visualize results"""
         output_path = Path(output_dir)
         output_path.mkdir(exist_ok=True)
         
@@ -395,7 +395,7 @@ class TimeSeriesPredictor:
         ax.set_ylabel('Predicted ($)')
         ax.grid(True, alpha=0.3)
         
-        # 5. 性能对比
+        # 5. Performance comparison
         metrics = ['RMSE', 'MAE']
         lr_vals = [lr['test_rmse'], lr['test_mae']]
         rf_vals = [rf['test_rmse'], rf['test_mae']]
@@ -414,7 +414,7 @@ class TimeSeriesPredictor:
         axes[2,0].legend(); 
         axes[2,0].grid(True, alpha=0.3, axis='y')
         
-        # 6. R² 对比
+        # 6. R² Comparison
         r2_labels = ['LR Train', 'LR Test',
              'RF Train', 'RF Test',
              'NN Train', 'NN Test']
@@ -471,13 +471,13 @@ def train_models_for_custom_target(df,feature_cols,target_col):
         return predictor
 
 def main():
-    """主函数"""
+    """Main function"""
     print("="*80)
     print("PREDICTIVE MODELING MODULE")
     print("Task: State Healthcare Cost Prediction")
     print("="*80)
     
-    # 加载数据
+    # Load data
     print("\nLoading data...")
     base_path = Path(__file__).parent / 'Home Health Agency Cost Report'
     
@@ -491,30 +491,30 @@ def main():
     
     combined = pd.concat([data_2020, data_2021, data_2022], ignore_index=True)
     
-    # 简单清洗
+    # Simple cleaning
     total_cols = len(combined.columns)
     missing_pct = (combined.isnull().sum(axis=1) / total_cols) * 100
-    combined = combined[missing_pct <= 50].copy()  # 修改为50%阈值，与healthcare_analysis.py保持一致
+    combined = combined[missing_pct <= 50].copy()  # Modified to 50% threshold, consistent with healthcare_analysis.py
     
     print(f"✓ Data loaded: {len(combined):,} records")
     
-    # 创建预测器
+    # Create predictor
     predictor = TimeSeriesPredictor(combined)
     
-    # 数据准备
+    # Data preparation
     predictor.prepare_data()
     
-    # 训练模型
+    # Train models
     predictor.train_models()
     
-    # 对比分析
+    # Comparative analysis
     comparison_df = predictor.compare_models()
     
-    # 可视化
+    # Visualization
     output_path = base_path / 'visualizations'
     predictor.visualize_results(output_path)
     
-    # 保存报告
+    # Save report
     report_path = output_path / 'model_comparison.txt'
     with open(report_path, 'w', encoding='utf-8') as f:
         f.write("="*80 + "\n")

@@ -1,6 +1,6 @@
 """
-异常值检测分析
-比较 Z-Score 和 IQR 方法
+Outlier Detection Analysis
+Compare Z-Score and IQR methods
 """
 
 import pandas as pd
@@ -9,15 +9,15 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# 设置样式
+# Set style
 plt.rcParams['font.family'] = 'Arial'
 sns.set_style("whitegrid")
 
 def load_and_clean_data():
-    """加载并基础清洗数据"""
+    """Load and basic data cleaning"""
     base_path = Path(__file__).parent / 'Home Health Agency Cost Report'
     
-    # 加载数据
+    # Load data
     data_2020 = pd.read_csv(base_path / '2020' / 'CostReporthha_Final_20.csv', low_memory=False)
     data_2021 = pd.read_csv(base_path / '2021' / 'CostReporthha_Final_21.csv', low_memory=False)
     data_2022 = pd.read_csv(base_path / '2022' / 'CostReporthha_Final_22.csv', low_memory=False)
@@ -28,16 +28,16 @@ def load_and_clean_data():
     
     combined = pd.concat([data_2020, data_2021, data_2022], ignore_index=True)
     
-    # 基础清洗（移除75%以上缺失的行）
+    # Basic cleaning (remove rows with >50% missing)
     total_columns = len(combined.columns)
     missing_per_row = combined.isnull().sum(axis=1)
     missing_percentage = (missing_per_row / total_columns) * 100
-    combined = combined[missing_percentage <= 75].copy()
-    
+    combined = combined[missing_percentage <= 50].copy()
+
     return combined
 
 def detect_outliers_zscore(data, column, threshold=3):
-    """使用Z-Score方法检测异常值"""
+    """Detecting Outliers Using the Z-Score Method"""
     col_data = data[column].dropna()
     if len(col_data) == 0:
         return pd.Series(dtype=bool)
@@ -54,7 +54,7 @@ def detect_outliers_zscore(data, column, threshold=3):
     return outliers
 
 def detect_outliers_iqr(data, column, multiplier=1.5):
-    """使用IQR方法检测异常值"""
+    """Detecting Outliers Using the IQR Method"""
     col_data = data[column].dropna()
     if len(col_data) == 0:
         return pd.Series(dtype=bool)
@@ -71,13 +71,13 @@ def detect_outliers_iqr(data, column, multiplier=1.5):
     return outliers
 
 def analyze_outliers(data):
-    """分析关键列的异常值"""
+    """Analyze key columns for outliers"""
     
     print("="*80)
-    print("异常值检测分析报告")
+    print("Outlier Detection Analysis Report")
     print("="*80)
-    
-    # 选择关键数值列
+
+    # Select key numeric columns
     key_columns = [
         'Total Cost',
         'Total Charges',
@@ -89,8 +89,8 @@ def analyze_outliers(data):
     
     available_columns = [col for col in key_columns if col in data.columns]
     
-    print(f"\n分析的列数: {len(available_columns)}")
-    print(f"总记录数: {len(data):,}\n")
+    print(f"\nNumber of columns analyzed: {len(available_columns)}")
+    print(f"Total records: {len(data):,}\n")
     
     results = []
     
@@ -100,27 +100,27 @@ def analyze_outliers(data):
         if len(col_data) == 0:
             continue
         
-        # 基础统计
+        # Basic statistics
         mean_val = col_data.mean()
         median_val = col_data.median()
         std_val = col_data.std()
         min_val = col_data.min()
         max_val = col_data.max()
         
-        # Z-Score 异常值检测
+        # Z-Score Outlier detection
         z_outliers = detect_outliers_zscore(data, col, threshold=3)
         z_outlier_count = z_outliers.sum()
         z_outlier_pct = (z_outlier_count / len(col_data)) * 100
         
-        # IQR 异常值检测
+        # IQR Outlier detection
         iqr_outliers = detect_outliers_iqr(data, col, multiplier=1.5)
         iqr_outlier_count = iqr_outliers.sum()
         iqr_outlier_pct = (iqr_outlier_count / len(col_data)) * 100
         
-        # 计算偏度
+        # CalculateSkewness
         skewness = col_data.skew()
         
-        # 计算变异系数
+        # CalculateCoefficient of Variation
         cv = (std_val / mean_val) * 100 if mean_val != 0 else 0
         
         results.append({
@@ -137,27 +137,27 @@ def analyze_outliers(data):
             'iqr_outliers': iqr_outlier_count,
             'iqr_outlier_pct': iqr_outlier_pct
         })
-    
-    # 打印详细结果
+
+    # Print detailed results
     print("-"*80)
     for i, result in enumerate(results, 1):
         print(f"\n{i}. {result['column']}")
         print(f"   {'='*76}")
-        print(f"   基础统计:")
-        print(f"     均值: {result['mean']:,.2f}")
-        print(f"     中位数: {result['median']:,.2f}")
-        print(f"     标准差: {result['std']:,.2f}")
-        print(f"     最小值: {result['min']:,.2f}")
-        print(f"     最大值: {result['max']:,.2f}")
-        print(f"     偏度 (Skewness): {result['skewness']:.2f}")
-        print(f"     变异系数 (CV): {result['cv']:.2f}%")
+        print(f"   Basic statistics:")
+        print(f"     Mean: {result['mean']:,.2f}")
+        print(f"     Median: {result['median']:,.2f}")
+        print(f"     Std Dev: {result['std']:,.2f}")
+        print(f"     Min: {result['min']:,.2f}")
+        print(f"     Max: {result['max']:,.2f}")
+        print(f"     Skewness (Skewness): {result['skewness']:.2f}")
+        print(f"     Coefficient of Variation (CV): {result['cv']:.2f}%")
         print(f"   ")
-        print(f"   异常值检测:")
+        print(f"   Outlier detection:")
         print(f"     Z-Score (|z| > 3): {result['z_outliers']:,} ({result['z_outlier_pct']:.2f}%)")
         print(f"     IQR (1.5×IQR): {result['iqr_outliers']:,} ({result['iqr_outlier_pct']:.2f}%)")
         print(f"   ")
-        
-        # 判断数据分布类型
+
+        # Determine data distribution type
         if abs(result['skewness']) < 0.5:
             distribution = "近似正态分布 → 推荐使用 Z-Score"
         elif abs(result['skewness']) < 1:
@@ -167,8 +167,8 @@ def analyze_outliers(data):
         
         print(f"   分布特征: {distribution}")
         print(f"   {'='*76}")
-    
-    # 总结推荐
+
+    # Summary Recommendations
     print("\n" + "="*80)
     print("总体推荐")
     print("="*80)
@@ -177,15 +177,15 @@ def analyze_outliers(data):
     avg_z_pct = np.mean([r['z_outlier_pct'] for r in results])
     avg_iqr_pct = np.mean([r['iqr_outlier_pct'] for r in results])
     
-    print(f"\n平均偏度: {avg_skewness:.2f}")
+    print(f"\n平均Skewness: {avg_skewness:.2f}")
     print(f"Z-Score 平均检出率: {avg_z_pct:.2f}%")
     print(f"IQR 平均检出率: {avg_iqr_pct:.2f}%")
     
-    print("\n📊 方法对比:")
-    print("\n1. Z-Score 方法 (标准化方法)")
+    print("\n📊 方法Comparison:")
+    print("\n1. Z-Score 方法 (Standardization方法)")
     print("   优点:")
     print("   ✓ 适合正态分布数据")
-    print("   ✓ 基于均值和标准差，统计意义明确")
+    print("   ✓ 基于Mean和Std Dev，统计意义明确")
     print("   ✓ 阈值可调（通常用3）")
     print("   缺点:")
     print("   ✗ 对偏态分布敏感")
@@ -195,7 +195,7 @@ def analyze_outliers(data):
     print("   优点:")
     print("   ✓ 对偏态分布鲁棒")
     print("   ✓ 不受极端值影响")
-    print("   ✓ 基于中位数，更稳健")
+    print("   ✓ 基于Median，更稳健")
     print("   缺点:")
     print("   ✗ 可能过于保守")
     print("   ✗ 检出率通常较高")
@@ -203,34 +203,34 @@ def analyze_outliers(data):
     print("\n🎯 最终推荐:")
     if abs(avg_skewness) > 1:
         print("   ⭐ 强烈推荐使用 IQR 方法")
-        print(f"   原因: 数据严重偏态 (平均偏度 = {avg_skewness:.2f})")
+        print(f"   原因: 数据严重偏态 (平均Skewness = {avg_skewness:.2f})")
         print("   建议参数: multiplier = 1.5 (标准) 或 3.0 (宽松)")
     elif abs(avg_skewness) > 0.5:
         print("   ⭐ 推荐使用 IQR 方法")
-        print(f"   原因: 数据有一定偏态 (平均偏度 = {avg_skewness:.2f})")
+        print(f"   原因: 数据有一定偏态 (平均Skewness = {avg_skewness:.2f})")
         print("   备选: Z-Score 方法也可接受")
     else:
         print("   ⭐ 可以使用 Z-Score 方法")
-        print(f"   原因: 数据接近正态分布 (平均偏度 = {avg_skewness:.2f})")
+        print(f"   原因: 数据接近正态分布 (平均Skewness = {avg_skewness:.2f})")
         print("   备选: IQR 方法会更保守")
     
     print("\n💡 实施建议:")
     print("   1. 建议使用 IQR 方法，multiplier=3.0（宽松处理）")
     print("   2. 这样可以移除极端异常值，但保留合理的极值")
-    print("   3. 对于医疗数据，过度清洗可能丢失重要信息")
+    print("   3. 对于医疗数据，过度清洗可能丢失重要Information")
     print("="*80)
     
     return results
 
 def main():
-    print("加载数据...")
+    print("Load data...")
     data = load_and_clean_data()
-    print(f"数据加载完成: {len(data):,} 条记录\n")
+    print(f"数据加载Completed: {len(data):,} 条记录\n")
     
     # 分析异常值
     results = analyze_outliers(data)
     
-    print("\n分析完成!")
+    print("\n分析Completed!")
 
 if __name__ == "__main__":
     main()

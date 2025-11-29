@@ -1187,26 +1187,55 @@ class HealthcareAnalysis:
         fig, axes = plt.subplots(2, 2, figsize=(16, 12))
         fig.suptitle('Institution Control Type Analysis', fontsize=16, fontweight='bold')
         
-        # Control type mapping
+        # Control type mapping - 修复：使用浮点数作为key
         control_type_map = {
-            '2': 'Government',
-            '3': 'Non-Profit',
-            '4': 'For-Profit (Individual)',
-            '5': 'For-Profit (Corporation)',
-            '6': 'For-Profit (Partnership)',
-            '9': 'Other'
+            1.0: 'Voluntary Nonprofit - Church',
+            2.0: 'Voluntary Nonprofit - Private',
+            3.0: 'Voluntary Nonprofit - Other',
+            4.0: 'Proprietary - Individual',
+            5.0: 'Proprietary - Corporation',
+            6.0: 'Proprietary - Partnership',
+            7.0: 'Proprietary - Other',
+            9.0: 'Government - Federal',
+            10.0: 'Government - City-County',
+            11.0: 'Government - County',
+            12.0: 'Government - State',
+            13.0: 'Government - Hospital District'
         }
         
         control_data = self.combined_data.copy()
-        control_data['Control_Type_Name'] = control_data['Type of Control'].astype(str).map(
-            lambda x: control_type_map.get(x, 'Unknown')
-        )
+        # 修复：直接使用浮点数映射，不转字符串
+        control_data['Control_Type_Name'] = control_data['Type of Control'].map(control_type_map).fillna('Unknown')
         
         # 1. Institution Type Distribution Pie Chart
         type_counts = control_data['Control_Type_Name'].value_counts()
-        axes[0, 0].pie(type_counts.values, labels=type_counts.index, autopct='%1.1f%%', 
-                      startangle=90)
-        axes[0, 0].set_title('Institution Control Type Distribution', fontsize=12, fontweight='bold')
+        total_count = type_counts.sum()
+        
+        # 创建饼图但不显示百分比文字（百分比放在图例中）
+        wedges, texts = axes[0, 0].pie(
+            type_counts.values, 
+            startangle=90
+        )
+        
+        # 在下方添加图例，显示类型名称、数量和百分比
+        legend_labels = [
+            f'{name}: {count:,} ({count/total_count*100:.1f}%)' 
+            for name, count in zip(type_counts.index, type_counts.values)
+        ]
+        axes[0, 0].legend(
+            wedges, 
+            legend_labels,
+            title="Institution Type",
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.05),
+            fontsize=8,
+            frameon=True,
+            fancybox=True,
+            shadow=True,
+            ncol=2  # 两列显示，节省空间
+        )
+        
+        axes[0, 0].set_title('Institution Control Type Distribution', fontsize=12, fontweight='bold', pad=20)
         
         # 2. Annual Count by Type
         yearly_type = control_data.groupby(['Year', 'Control_Type_Name'])['Provider CCN'].count().unstack(fill_value=0)

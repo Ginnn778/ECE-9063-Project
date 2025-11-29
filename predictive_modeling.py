@@ -158,19 +158,26 @@ class TimeSeriesPredictor:
         
         print(f"✓ Linear Regression - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:.4f}")
 
-        # Random Forest
+        # Random Forest - 优化参数减少过拟合
         print("\n" + "-"*80)
         print("Training Random Forest Regressor...")
 
         self.rf_model = RandomForestRegressor(
-            n_estimators=100,
-            max_depth=8,
-            min_samples_split=5,
-            min_samples_leaf=2,
+            n_estimators=50,            # 减少树的数量：100→50（减少模型复杂度）
+            max_depth=5,                # 减少最大深度：8→5（更强的正则化）
+            min_samples_split=10,       # 增加分裂所需样本：5→10（防止过拟合）
+            min_samples_leaf=5,         # 增加叶节点最少样本：2→5（更保守）
+            max_features='sqrt',        # 限制特征选择（增加随机性，减少过拟合）
+            bootstrap=True,             # 使用bootstrap采样
+            oob_score=True,             # 使用袋外误差评估（额外验证）
             random_state=42,
             n_jobs=-1
         )
         self.rf_model.fit(X_train_rf,y_train_orig)
+        
+        # 输出袋外得分（Out-of-Bag Score）用于检测过拟合
+        if hasattr(self.rf_model, 'oob_score_'):
+            print(f"  OOB Score (R²): {self.rf_model.oob_score_:.4f}")
 
         rf_pred_train=self.rf_model.predict(X_train_rf)
         rf_pred_test=self.rf_model.predict(X_test_rf)
@@ -191,24 +198,32 @@ class TimeSeriesPredictor:
         print(f"Random Forest - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:,.4f}")
 
 
-        # 训练神经网络
+        # 训练神经网络 - 优化参数减少过拟合
         print("\n" + "-"*80)
         print("Training Neural Network (MLP)...")
         self.nn_model = MLPRegressor(
-            hidden_layer_sizes=(128, 64, 32),  # 增加隐藏层大小
+            hidden_layer_sizes=(32, 16),    # 减小网络：(128,64,32)→(32,16)（降低复杂度）
             activation='relu',
             solver='adam',
-            alpha=0.001,  # L2正则化
+            alpha=0.01,                     # 增强L2正则化：0.001→0.01（10倍惩罚）
+            learning_rate='adaptive',       # 自适应学习率（更稳定训练）
             learning_rate_init=0.001,
-            max_iter=1000,  # 增加迭代次数
-            early_stopping=True,
+            max_iter=500,                   # 减少迭代：1000→500（防止过拟合）
+            early_stopping=True,            # 保持早停
             validation_fraction=0.2,
-            n_iter_no_change=50,
+            n_iter_no_change=30,            # 更激进的早停：50→30
+            tol=1e-4,                       # 增加容忍度（更早停止）
             random_state=42,
             verbose=False
         )
         
         self.nn_model.fit(X_train, y_train)
+        
+        # 输出训练信息
+        if hasattr(self.nn_model, 'n_iter_'):
+            print(f"  Converged after {self.nn_model.n_iter_} iterations")
+        if hasattr(self.nn_model, 'best_loss_') and self.nn_model.best_loss_ is not None:
+            print(f"  Best validation loss: {self.nn_model.best_loss_:.6f}")
         
         nn_pred_train = self.nn_model.predict(X_train)
         nn_pred_test = self.nn_model.predict(X_test)

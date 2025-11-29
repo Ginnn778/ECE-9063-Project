@@ -1,0 +1,54 @@
+================================================================================
+DBSCAN OUTLIER DETECTION REPORT
+================================================================================
+
+Analysis Date: 2020-2022
+DBSCAN Parameters: eps=2.615, min_samples=3
+Total States Analyzed: 55
+
+DETECTION RESULTS
+--------------------------------------------------------------------------------
+Dense Clusters: 1
+Outlier States: 4
+
+OUTLIER STATES
+--------------------------------------------------------------------------------
+
+GU:
+  Institutions: 6
+  Avg Cost: $1,715,940
+  Profit Margin: 69.79%
+  Cost Volatility: 0.475
+
+NJ:
+  Institutions: 96
+  Avg Cost: $11,886,326
+  Profit Margin: 22.54%
+  Cost Volatility: 1.013
+
+NM:
+  Institutions: 149
+  Avg Cost: $2,319,645
+  Profit Margin: 120.90%
+  Cost Volatility: 0.986
+
+NY:
+  Institutions: 214
+  Avg Cost: $15,962,073
+  Profit Margin: 10.15%
+  Cost Volatility: 1.576
+
+
+OUTLIER SUMMARY TABLE
+--------------------------------------------------------------------------------
+State              Primary_Anomaly Deviation  Institutions Profit_Margin Cost_Volatility
+   GU                Profit_Margin    420.9%             6         69.8%           0.475
+   NJ Avg_Episodes_Per_Institution    201.6%            96         22.5%           1.013
+   NM                Profit_Margin    802.4%           149        120.9%           0.986
+   NY         Cost_Per_Institution    271.2%           214         10.1%           1.576
+
+================================================================================
+Method: DBSCAN (Density-Based Spatial Clustering)
+Advantage: Automatically identifies outliers without forcing them into clusters
+Application: Identify states requiring special management strategies
+================================================================================

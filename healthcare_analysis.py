@@ -17,6 +17,8 @@ try:
     from pathlib import Path
     import warnings
     warnings.filterwarnings('ignore')
+
+    from predictive_modeling import train_models_for_custom_target
     
     # 设置英文字体
     plt.rcParams['font.family'] = 'Arial'
@@ -536,9 +538,10 @@ class HealthcareAnalysis:
         print("Healthcare Episodes Analysis")
         print("="*80)
         
+        # 1. base sample: provider–year records with at least one episode
         episode_data = self.combined_data[self.combined_data['Total Episodes-Total Visits'] > 0].copy()
         
-        # Analyze different types of episodes
+        # 2. episode type columns (visits)
         episode_types = {
             'Full Episodes (No Outliers)': 'Full Episodes without Outliers-Total Visits',
             'Full Episodes (With Outliers)': 'Full Episodes with Outliers-Total Visits',
@@ -546,6 +549,7 @@ class HealthcareAnalysis:
             'PEP': 'PEP Episodes-Total Visits'
         }
         
+        # ----- original descriptive stats -----
         episode_stats = {}
         for name, col in episode_types.items():
             if col in episode_data.columns:
@@ -555,11 +559,107 @@ class HealthcareAnalysis:
         for name, value in episode_stats.items():
             print(f"{name}: {value:,.0f}")
         
-        # Analysis by year
+        # yearly totals by type
         yearly_episodes = episode_data.groupby('Year')[list(episode_types.values())].sum()
         
+        # ------------------------------------------------------------------
+        # 3. NEW: train LR / RF / NN and build episode_prediction_table
+        # ------------------------------------------------------------------
+        print("\n" + "-"*80)
+        print("Episode-level predictive modeling using LR / RF / NN")
+        print("-"*80)
+        
+        charge_types = {
+            'Full Episodes (No Outliers)': 'Full Episodes without Outliers-Total Charges',
+            'Full Episodes (With Outliers)': 'Full Episodes with Outliers-Total Charges',
+            'LUPA': 'Lupa Episodes-Total Charges',
+            'PEP': 'PEP Episodes-Total Charges'
+        }
+        
+        prediction_rows = []  # will become episode_prediction_table
+        
+        for ep_name, visit_col in episode_types.items():
+            # make sure visit and charge columns exist
+            if visit_col not in episode_data.columns or ep_name not in charge_types:
+                print(f"Skipping {ep_name}: missing visit or charge column")
+                continue
+            
+            charge_col = charge_types[ep_name]
+            if charge_col not in episode_data.columns:
+                print(f"Skipping {ep_name}: missing charge column {charge_col}")
+                continue
+            
+            # keep only rows with positive visits & charges
+            df_ep = episode_data[(episode_data[visit_col] > 0) & (episode_data[charge_col] > 0)].copy()
+            if df_ep.empty:
+                print(f"Skipping {ep_name}: no valid rows for modeling")
+                continue
+            
+            # feature engineering: Year_Norm + episode visits
+            df_ep['Year_Norm'] = (df_ep['Year'] - 2020) / 2.0
+            df_ep['Episode_Visits'] = df_ep[visit_col]
+            df_ep['Total_Charge'] = df_ep[charge_col]
+            
+            feature_cols = ['Year_Norm', 'Episode_Visits']
+            target_col = 'Total_Charge'
+            
+            print(f"\n>>> Training models for episode type: {ep_name}")
+            print(f"    Samples: {len(df_ep)} | Features: {feature_cols} | Target: {target_col}")
+            
+            # reuse models from predictive_modeling.py
+            predictor = train_models_for_custom_target(df_ep, feature_cols, target_col)
+            results = predictor.results   # {'lr': {...}, 'rf': {...}, 'nn': {...}}
+            
+            # same 80/20 split as in train_models
+            split_idx = int(len(df_ep) * 0.8)
+            visits_test = df_ep['Episode_Visits'].values[split_idx:]
+            total_visits_test = visits_test.sum()
+            
+            for model_key, model_name in [
+                ('lr', 'Linear Regression'),
+                ('rf', 'Random Forest'),
+                ('nn', 'Neural Network')
+            ]:
+                if model_key not in results:
+                    continue
+                
+                res = results[model_key]
+                preds_test = res['predictions_test']   # predicted Total_Charge on test
+                pred_total_charge = preds_test.sum()
+                pred_avg_charge = pred_total_charge / total_visits_test if total_visits_test > 0 else np.nan
+                
+                prediction_rows.append({
+                    'Episode Type': ep_name,
+                    'Model': model_name,
+                    'Test RMSE': res['test_rmse'],
+                    'Test MAE': res['test_mae'],
+                    'Test R²': res['test_r2'],
+                    'Predicted Total Charge (Test)': pred_total_charge,
+                    'Predicted Avg Charge per Episode (Test)': pred_avg_charge
+                })
+                
+                print(
+                    f"  - {model_name}: "
+                    f"Test RMSE=${res['test_rmse']:,.0f}, "
+                    f"R²={res['test_r2']:.4f}, "
+                    f"Pred total charge={pred_total_charge:,.0f}, "
+                    f"Pred avg charge/episode=${pred_avg_charge:,.0f}"
+                )
+        
+        # build and store prediction table (this is what _plot_episodes_analysis uses)
+        if prediction_rows:
+            prediction_df = pd.DataFrame(prediction_rows)
+            self.episode_prediction_table = prediction_df
+            print("\nPredicted Episode Charge Summary Table:")
+            print(prediction_df.to_string(index=False))
+        else:
+            # still set the attribute, but as None
+            self.episode_prediction_table = None
+            print("\nNo valid episode modeling results were generated.")
+        
+        # keep the original return values (other parts of the code rely on them)
         return episode_data, episode_stats, yearly_episodes
-    
+
     def visualize_all(self, output_dir='visualizations'):
         """Generate all visualization charts"""
         output_path = self.base_path / output_dir
@@ -923,7 +1023,7 @@ class HealthcareAnalysis:
         print("✓ Visit Analysis chart generated")
     
     def _plot_episodes_analysis(self, output_path):
-        """Episodes Analysis Chart"""
+        """Episodes Analysis Chart (with model prediction overlay)"""
         episode_data = self.combined_data[self.combined_data['Total Episodes-Total Visits'] > 0].copy()
         
         fig, axes = plt.subplots(2, 2, figsize=(16, 12))
@@ -936,7 +1036,23 @@ class HealthcareAnalysis:
             'PEP': 'PEP Episodes-Total Visits'
         }
         
-        # 1. Total Episodes by Type
+        # 0. 如果有 episode_prediction_table，就提前整理一下预测结果，后面两个子图要用
+        pred_df = getattr(self, 'episode_prediction_table', None)
+        has_pred = isinstance(pred_df, pd.DataFrame) and (len(pred_df) > 0)
+        pred_total_map = {}
+        pred_avg_map = {}
+        if has_pred:
+            # 按 Episode Type 选 Test RMSE 最小的那一行，认为是该类型的“最佳模型预测”
+            best = (pred_df
+                    .sort_values(['Episode Type', 'Test RMSE'])
+                    .groupby('Episode Type', as_index=False)
+                    .first())
+            pred_total_map = dict(zip(best['Episode Type'],
+                                      best['Predicted Total Charge (Test)']))
+            pred_avg_map = dict(zip(best['Episode Type'],
+                                    best['Predicted Avg Charge per Episode (Test)']))
+        
+        # 1. Episode Type 分布（保持原来的饼图）
         episode_totals = []
         episode_labels = []
         for name, col in episode_types.items():
@@ -947,10 +1063,10 @@ class HealthcareAnalysis:
         
         colors = ['#FF9999', '#66B2FF', '#99FF99', '#FFD700']
         axes[0, 0].pie(episode_totals, labels=episode_labels, autopct='%1.1f%%', 
-                      startangle=90, colors=colors)
+                       startangle=90, colors=colors)
         axes[0, 0].set_title('Episode Type Distribution', fontsize=12, fontweight='bold')
         
-        # 2. Annual Episodes Trend
+        # 2. 年度 Episodes 趋势（保持原来的折线图）
         yearly_episodes = episode_data.groupby('Year')[list(episode_types.values())].sum()
         yearly_episodes.columns = list(episode_types.keys())
         yearly_episodes.plot(kind='line', ax=axes[0, 1], marker='o', linewidth=2)
@@ -958,9 +1074,8 @@ class HealthcareAnalysis:
         axes[0, 1].set_xlabel('Year')
         axes[0, 1].set_ylabel('Number of Episodes')
         axes[0, 1].legend(title='Type')
-        axes[0, 1].grid(True, alpha=0.3)
         
-        # 3. Total Charges by Episode Type
+        # 3. Total Charges by Episode Type（左下：实际 + 预测）
         charge_types = {
             'Full Episodes (No Outliers)': 'Full Episodes without Outliers-Total Charges',
             'Full Episodes (With Outliers)': 'Full Episodes with Outliers-Total Charges',
@@ -968,24 +1083,51 @@ class HealthcareAnalysis:
             'PEP': 'PEP Episodes-Total Charges'
         }
         
-        charge_totals = []
+        actual_totals = []
         charge_labels = []
         for name, col in charge_types.items():
             if col in episode_data.columns:
-                total = episode_data[col].sum() / 1e9
+                total = episode_data[col].sum() / 1e9  # 转成 Billion USD
                 if total > 0:
-                    charge_totals.append(total)
+                    actual_totals.append(total)
                     charge_labels.append(name)
         
-        axes[1, 0].bar(range(len(charge_totals)), charge_totals, color=colors[:len(charge_totals)])
-        axes[1, 0].set_xticks(range(len(charge_totals)))
+        x = np.arange(len(actual_totals))
+        width = 0.35
+        
+        # 实际总收费
+        axes[1, 0].bar(x - (width/2 if has_pred else 0), actual_totals,
+                       width if has_pred else 0.6,
+                       color=colors[:len(actual_totals)],
+                       label='Actual Total Charge')
+        
+        # 如果有预测结果，再画一组 Predicted Total Charge
+        if has_pred:
+            pred_totals = []
+            for lbl in charge_labels:
+                val = pred_total_map.get(lbl, np.nan)
+                pred_totals.append(val / 1e9 if pd.notnull(val) else np.nan)
+            axes[1, 0].bar(x + width/2, pred_totals, width,
+                           alpha=0.7, edgecolor='black',
+                           label='Predicted Total Charge (Best Model)')
+        
+        axes[1, 0].set_xticks(x)
         axes[1, 0].set_xticklabels(charge_labels, rotation=45, ha='right')
         axes[1, 0].set_title('Total Charges by Episode Type', fontsize=12, fontweight='bold')
         axes[1, 0].set_ylabel('Total Charges (Billion USD)')
-        for i, v in enumerate(charge_totals):
-            axes[1, 0].text(i, v, f'${v:.2f}B', ha='center', va='bottom')
         
-        # 4. Average Charge per Episode
+        for i, v in enumerate(actual_totals):
+            axes[1, 0].text(x[i] - (width/2 if has_pred else 0), v, f'${v:.2f}B',
+                            ha='center', va='bottom')
+        
+        if has_pred:
+            for i, v in enumerate(pred_totals):
+                if pd.notnull(v):
+                    axes[1, 0].text(x[i] + width/2, v, f'${v:.2f}B',
+                                    ha='center', va='bottom', fontsize=8)
+            axes[1, 0].legend()
+        
+        # 4. Average Charge per Episode（右下：实际 + 预测）
         avg_charges = []
         avg_labels = []
         for (e_name, e_col), (c_name, c_col) in zip(episode_types.items(), charge_types.items()):
@@ -996,19 +1138,49 @@ class HealthcareAnalysis:
                     avg_charges.append(avg_charge)
                     avg_labels.append(e_name)
         
-        axes[1, 1].barh(range(len(avg_charges)), avg_charges, color=colors[:len(avg_charges)])
-        axes[1, 1].set_yticks(range(len(avg_charges)))
+        y_pos = np.arange(len(avg_charges))
+        
+        if has_pred:
+            # 预测的平均收费，顺序与 avg_labels 对齐
+            pred_avgs = []
+            for lbl in avg_labels:
+                val = pred_avg_map.get(lbl, np.nan)
+                pred_avgs.append(val if pd.notnull(val) else np.nan)
+            
+            # 实际值 & 预测值做成并排水平柱状图
+            axes[1, 1].barh(y_pos - 0.2, avg_charges, height=0.4,
+                            color=colors[:len(avg_charges)],
+                            label='Actual Avg Charge')
+            axes[1, 1].barh(y_pos + 0.2, pred_avgs, height=0.4,
+                            alpha=0.7, edgecolor='black',
+                            label='Predicted Avg Charge (Best Model)')
+        else:
+            axes[1, 1].barh(y_pos, avg_charges,
+                            color=colors[:len(avg_charges)])
+        
+        axes[1, 1].set_yticks(y_pos)
         axes[1, 1].set_yticklabels(avg_labels)
         axes[1, 1].set_title('Average Charge per Episode', fontsize=12, fontweight='bold')
         axes[1, 1].set_xlabel('Average Charge (USD)')
         axes[1, 1].invert_yaxis()
+        
+        # 在柱子末端标注数值
         for i, v in enumerate(avg_charges):
-            axes[1, 1].text(v, i, f'${v:,.0f}', va='center')
+            axes[1, 1].text(v, y_pos[i] - (0.2 if has_pred else 0),
+                            f'${v:,.0f}', va='center')
+        
+        if has_pred:
+            for i, v in enumerate(pred_avgs):
+                if pd.notnull(v):
+                    axes[1, 1].text(v, y_pos[i] + 0.2,
+                                    f'${v:,.0f}', va='center', fontsize=8)
+            axes[1, 1].legend()
         
         plt.tight_layout()
         plt.savefig(output_path / '7_Episodes_Analysis.png', dpi=300, bbox_inches='tight')
         plt.close()
         print("✓ Episodes Analysis chart generated")
+
     
     def _plot_control_type_distribution(self, output_path):
         """Control Type Distribution Chart"""

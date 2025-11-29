@@ -444,6 +444,16 @@ class TimeSeriesPredictor:
         print(f"✓ Visualization saved: {save_path}")
         print("="*80)
 
+def train_models_for_custom_target(df,feature_cols,target_col):
+        predictor=TimeSeriesPredictor(df)
+
+        predictor.prepared_data=df.copy()
+        predictor.feature_cols=feature_cols
+        predictor.target_col=target_col
+
+        predictor.train_models()
+
+        return predictor
 
 def main():
     """主函数"""

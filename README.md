@@ -1,773 +1,630 @@
-# 家庭医疗机构成本报告数据分析项目
+# Healthcare Cost Analysis and Prediction Using Advanced Machine Learning Techniques
 
-## 📊 项目概述
-
-本项目对美国家庭医疗机构（Home Health Agency, HHA）的成本报告数据进行深度分析，旨在揭示医疗服务行业的成本结构、运营效率和财务健康状况。项目涵盖2020-2022年连续三年的数据，包含30,378条记录、11,090家独立医疗机构、总成本达648.3亿美元。
-
-### 数据来源
-
-**数据集**: Home Health Agency Cost Report（家庭医疗机构成本报告）
-
-**来源机构**: 美国医疗保险和医疗补助服务中心（Centers for Medicare & Medicaid Services, CMS）
-
-**官方网站**: https://www.cms.gov
-
-**数据性质**: 政府公开数据，来自美国联邦医疗监管机构
-
-**收集方式**: 所有参与Medicare和Medicaid项目的家庭医疗机构必须定期向CMS提交成本报告，这些报告包含机构的财务、运营和服务数据。
-
-### 数据规模
-
-| 属性 | 详情 |
-|------|------|
-| **时间范围** | 2020年、2021年、2022年（连续三个财政年度） |
-| **数据量** | 30,378条记录（2020: 9,435; 2021: 10,379; 2022: 10,564） |
-| **机构数** | 11,090家独立医疗机构 |
-| **覆盖范围** | 美国50个州及5个特区（共55个行政区域） |
-| **字段数** | 180+个字段 |
-| **总成本** | $64.83亿（三年累计） |
-
-### 数据维度
-
-- **基本信息**: 机构名称、地址、州、控制类型、财年起止日期
-- **服务量数据**: 各类医疗服务的访问次数、患者人数
-- **成本数据**: 各项服务成本（护理RN、物理治疗、职业治疗、语言治疗等）、总成本、平均成本
-- **收入数据**: 患者收入、Medicare/Medicaid收入、净收入
-- **财务数据**: 资产、负债、现金流、净收益/亏损
-- **Episodes数据**: 医疗事件类型（完整、异常、LUPA、PEP）和费用
-
-### 数据完整性
-
-- ✅ 数据由政府机构官方发布，权威性高
-- ✅ 覆盖全美所有符合条件的家庭医疗机构
-- ✅ 包含详细的财务和运营指标
-- ✅ 数据结构标准化，便于跨年度对比分析
+**ECE 9063 - Data Analytics Foundations**  
+**Project Date:** 2025/12/01
 
 ---
 
-## 🎯 研究问题
+## Contributors
+**Institution:** Western University  
+**Semester:** Fall 2025
 
-本项目围绕以下8个核心问题展开数据分析和探讨：
+**Group Members:**
+- Yining Sui - 251195807
+- Linshuo Zhang - 251403113
+- Chenghao Li - 251485138
+- Mingsen Hu - 251456310
+- Jiayang Song - 251474359 
 
-### 1. **时间趋势分析**
-**探讨内容**: 
-- 📈 2020-2022年间，家庭医疗机构的数量如何变化？
-- 💰 医疗成本是否呈现上升或下降趋势？
-- 🏥 Medicare服务的访问量是否稳定？
-- 💵 每次医疗访问的平均成本如何演变？
+---
+## Abstract
 
-**研究意义**: 了解行业发展趋势，预测未来走向
+This project addresses healthcare cost prediction and anomaly detection in U.S. Home Health Agencies using 2020-2022 Medicare cost report data (30,378 records covering 55 states/territories). We implemented a comprehensive machine learning pipeline including:
 
-### 2. **成本结构分析**
-**探讨内容**:
-- 🩺 不同类型的医疗服务（护理、物理治疗、职业治疗等）各占多少成本？
-- 📊 哪些服务项目是成本的主要驱动因素？
-- 🔄 不同年份的成本构成是否发生显著变化？
-- ⚖️ 如何优化成本结构以提高效率？
+- **Data Preprocessing:** 50% missing value threshold cleaning, IQR outlier detection, resulting in 15,644 high-quality records
+- **Feature Engineering:** 8 derived metrics capturing costs, revenues, profitability, and operational efficiency
+- **Predictive Modeling:** Linear Regression, Random Forest, and Neural Network (MLP) comparison
+- **Market Segmentation:** K-Means clustering identifying 4 distinct healthcare market groups
+- **Anomaly Detection:** DBSCAN identifying 4 outlier states (GU, NJ, NM, NY)
 
-**研究意义**: 识别成本控制的关键点，为资源配置提供依据
-
-### 3. **地理分布差异**
-**探讨内容**:
-- 🗺️ 哪些州的家庭医疗机构数量最多？
-- 💲 不同地区的医疗成本存在何种差异？
-- 🏘️ 医疗资源在地理上的集中度如何？
-- 🌎 地区间的服务需求和供给是否平衡？
-
-**研究意义**: 为医疗资源的地区配置和政策制定提供参考
-
-### 4. **盈利能力评估**
-**探讨内容**:
-- 💹 家庭医疗机构的整体盈利状况如何？
-- 📉 盈利与亏损机构的比例是多少？
-- 🔀 不同年份的盈利能力是否有变化？
-- 🎯 哪些因素影响机构的财务健康？
-
-**研究意义**: 评估行业财务可持续性，识别经营风险
-
-### 5. **服务效率研究**
-**探讨内容**:
-- 👥 患者访问量与机构规模的关系如何？
-- 💼 访问量、成本与收入之间存在何种关联？
-- 🔍 哪些机构运营效率更高？
-- ⚙️ 如何提升服务提供的效率？
-
-**研究意义**: 发现高效运营模式，提供最佳实践参考
-
-### 6. **关键指标相关性**
-**探讨内容**:
-- 🔗 总成本与访问量的相关性有多强？
-- 💰 收入与成本是否成正比？
-- 📈 资产规模与盈利能力的关系？
-- 🧩 不同财务指标之间如何相互影响？
-
-**研究意义**: 理解关键指标间的内在联系，建立预测模型
-
-### 7. **医疗事件(Episodes)管理**
-**探讨内容**:
-- 📋 不同类型的医疗事件（常规完整、异常完整、LUPA、PEP）占比如何？
-- 💸 各类医疗事件的平均费用差异有多大？
-- 🔄 医疗事件的结构是否随时间变化？
-- ✅ 如何优化医疗事件管理以控制成本？
-
-**研究意义**: 优化医疗服务流程，提高质量管理水平
-
-### 8. **机构类型比较**
-**探讨内容**:
-- 🏢 不同控制类型（政府、非营利、营利-公司/个人/合伙）的机构分布如何？
-- 💼 各类型机构的运营成本有何差异？
-- 📊 盈利能力在不同类型机构间是否存在显著差异？
-- 🔍 哪种类型的机构运营模式更具优势？
-
-**研究意义**: 理解不同运营模式的优劣，为机构定位提供参考
+**Key Results:**
+- Linear Regression achieved optimal prediction (Test RMSE: $32.3M, R²: 0.9958)
+- Random Forest overfitting reduced from +49% to -59% through regularization
+- Neural Network overfitting reduced from +413% to -6% through architecture simplification
+- Successfully identified 4 market clusters and 4 anomalous states requiring specialized policy interventions
 
 ---
 
-## 📁 项目结构
+## Quick Start
 
-```
-ECE-9063-Project/
-├── Home Health Agency Cost Report/
-│   ├── 2020/
-│   │   ├── CostReporthha_Final_20.csv              # 2020年数据 (9,435条)
-│   │   ├── HHA Data_Dictionary_PDF_2024.pdf        # 数据字典
-│   │   └── Home Health Agency Cost Report Methodology_2024.pdf
-│   ├── 2021/
-│   │   ├── CostReporthha_Final_21.csv              # 2021年数据 (10,379条)
-│   │   ├── HHA Data_Dictionary_PDF_2024.pdf
-│   │   └── Home Health Agency Cost Report Methodology_2024.pdf
-│   ├── 2022/
-│   │   ├── CostReporthha_Final_22.csv              # 2022年数据 (10,564条)
-│   │   ├── HHA Data_Dictionary_PDF_2024.pdf
-│   │   └── Home Health Agency Cost Report Methodology_2024.pdf
-│   └── visualizations/                              # 输出结果目录
-│       ├── 1_Annual_Trends_Analysis.png            # 年度趋势分析
-│       ├── 2_Cost_Structure_Analysis.png           # 成本结构分析
-│       ├── 3_Geographic_Distribution_Analysis.png  # 地理分布分析
-│       ├── 4_Profitability_Analysis.png            # 盈利能力分析
-│       ├── 5_Correlation_Analysis.png              # 相关性分析
-│       ├── 6_Visit_Analysis.png                    # 访问量分析
-│       ├── 7_Episodes_Analysis.png                 # Episodes分析
-│       ├── 8_Institution_Type_Analysis.png         # 机构类型分析
-│       ├── 9_Predictive_Models_Comparison.png      # 预测模型对比
-│       ├── detailed_statistics.txt                 # 详细统计报告
-│       ├── model_comparison.txt                    # 模型对比报告
-│       ├── index.html                              # 交互式中文HTML报告
-│       └── index_en.html                           # 交互式英文HTML报告
-├── healthcare_analysis.py                          # 主分析脚本（含数据清洗）
-├── predictive_modeling.py                          # 预测建模脚本
-├── generate_detailed_stats.py                      # 统计报告生成脚本
-├── run_analysis.bat                                # Windows批处理运行脚本
-├── README.md                                       # 项目说明文档（本文件）
-├── 项目介绍.md                                     # 详细项目介绍
-└── 项目介绍_简版.md                                # 简化版项目介绍
-```
+### Prerequisites
 
----
+- **Python:** 3.8 or higher
+- **Operating System:** Windows, macOS, or Linux
+- **RAM:** Minimum 4GB (8GB recommended)
+- **Disk Space:** ~500MB for data and dependencies
 
----
+### Installation
 
-## 🔑 核心发现
-
-### 1. **成本趋势**
-- 三年总成本: **$64.83亿**
-- 年度增长: 从2020年$197.7亿增至2022年$229.0亿 (**+15.8%**)
-- 平均每家机构成本: **$3,003,543**
-- 单次访问成本稳定在 **$305.69**
-
-### 2. **访问量分析**
-- Medicare三年总访问量: **212.08百万次**
-- 年度访问量稳定在7000万次左右
-- 每次访问平均成本: **$305.69**
-- 护理(RN)访问量占比最高
-
-### 3. **盈利能力**
-- 盈利机构占比: **64.9%** (13,954家)
-- 亏损机构占比: **35.1%** (7,562家)
-- 2022年盈利能力下降**49.5%**，行业面临财务挑战
-
-### 4. **地理分布**
-- **TOP3州**: 加州(5,835家)、德州(5,417家)、佛罗里达(2,809家)
-- 这三州占全国机构总数的**46.7%**
-- 地区集中度较高，医疗资源分布不均
-
-### 5. **成本结构**
-- 护理成本(RN): **$1,162,741** (占比最高，约38.7%)
-- 物理治疗: **$775,712** (约25.8%)
-- 职业治疗: **$267,060** (约8.9%)
-- 其他服务成本相对较低
-
-### 6. **医疗事件(Episodes)**
-- 常规完整Episodes: **86.2%**
-- 异常完整Episodes: **11.8%**
-- LUPA Episodes: **1.7%**
-- PEP Episodes: **0.8%**
-
-### 7. **数据质量提升**
-- 数据清洗后记录保留率: **51.5%** (15,644/30,378)
-- 数据完整性: 从**53.62%** → **100%**
-- 数据质量等级: **A+**
-- 移除异常值: **2,165**条 (使用IQR方法，3.0倍系数)
-
-### 8. **预测模型性能**
-- **线性回归模型**: 测试R² = **0.9919** (99.19%准确度)
-- **神经网络模型**: 测试R² = **0.9669** (96.69%准确度)
-- 两个模型均能有效预测各州医疗成本趋势
-
----
-
-## 🛠️ 技术栈
-
-### 核心技术
-- **Python 3.14+**
-- **数据处理**: Pandas, NumPy
-- **可视化**: Matplotlib, Seaborn
-- **机器学习**: scikit-learn (LinearRegression, MLPRegressor, StandardScaler)
-
-### 数据处理流程
-1. **数据加载**: 读取三年CSV数据文件
-2. **数据清洗**: 
-   - 移除缺失值超过75%的列
-   - 去除重复记录
-   - IQR异常值检测与移除（3.0倍系数）
-   - 均值插补法填充缺失值
-3. **特征工程**: 创建派生特征用于预测建模
-4. **数据分析**: 描述性统计、趋势分析、相关性分析
-5. **预测建模**: 线性回归 + 神经网络预测
-6. **可视化输出**: 生成9张专业图表和HTML报告
-
-### 分析方法
-
-#### 统计分析
-- **描述性统计**: 均值、中位数、标准差、分位数
-- **趋势分析**: 时间序列分析，识别增长或下降模式
-- **分组分析**: 按州、类型、年份分组对比
-- **相关性分析**: Pearson相关系数矩阵
-- **分布分析**: 直方图、箱线图
-
-#### 数据清洗技术
-- **缺失值处理**: 75%阈值筛选 + 均值插补
-- **重复值检测**: 基于关键字段去重
-- **异常值检测**: IQR方法（四分位距）
-- **数据验证**: 质量评分系统（A+到F等级）
-
-#### 预测建模
-- **线性回归**: 建立成本与特征的线性关系
-- **神经网络**: Multi-Layer Perceptron (128-64-32架构)
-- **特征工程**: 标准化、比率计算、分类编码
-- **模型评估**: RMSE、MAE、R²评分
-
-#### 可视化技术
-- 📊 **柱状图**: 类别对比
-- 📈 **折线图**: 时间序列趋势
-- 🥧 **饼图**: 占比关系
-- 🔥 **热力图**: 相关性矩阵
-- 📉 **箱线图**: 数据分布
-- 🎯 **散点图**: 双变量关系
-
----
-
-## 📈 生成的可视化
-
-项目生成了**9张高质量可视化图表**：
-
-### 分析图表
-
-1. **年度趋势分析** (`1_Annual_Trends_Analysis.png`)
-   - 机构数量变化趋势
-   - 总成本年度增长
-   - Medicare访问量趋势
-   - 单次访问成本变化
-
-2. **成本结构分析** (`2_Cost_Structure_Analysis.png`)
-   - 各项服务成本占比饼图
-   - 不同服务类型的年度成本对比柱状图
-   - 成本结构变化趋势
-
-3. **地理分布分析** (`3_Geographic_Distribution_Analysis.png`)
-   - TOP15州的机构数量分布
-   - TOP15州的总成本分布
-   - TOP15州的Medicare访问量分布
-
-4. **盈利能力分析** (`4_Profitability_Analysis.png`)
-   - 年度净收益趋势线
-   - 盈利vs亏损机构占比饼图
-   - 利润分布箱线图
-   - 收入-成本散点关系图
-
-5. **相关性分析** (`5_Correlation_Analysis.png`)
-   - 7个关键财务指标的Pearson相关性热力图
-   - 变量间的相互关系强度
-
-6. **访问量分析** (`6_Visit_Analysis.png`)
-   - 不同类型访问量对比（Medicare/Medicaid/其他）
-   - 各服务类型的访问量分布
-   - 访问量与患者数的关系
-
-7. **Episodes分析** (`7_Episodes_Analysis.png`)
-   - 四类医疗事件占比（常规完整/异常完整/LUPA/PEP）
-   - Episodes年度趋势
-   - 各类Episodes的费用分析
-
-8. **机构类型分析** (`8_Institution_Type_Analysis.png`)
-   - 不同控制类型的机构分布
-   - 各类型机构的成本对比
-   - 各类型机构的收益对比
-
-9. **预测模型对比** (`9_Predictive_Models_Comparison.png`)
-   - 线性回归vs神经网络性能对比
-   - 训练集vs测试集预测效果
-   - 模型准确度散点图
-   - RMSE/MAE/R²评分对比
-
-### 交互式报告
-
-- **index.html**: 中文交互式HTML报告，包含所有图表和分析结果
-- **index_en.html**: 英文交互式HTML报告
-- 支持浏览器直接打开，提供最佳阅读体验
-
----
-
-## 🚀 如何使用
-
-### 环境要求
-
-- **Python**: 3.12+ (推荐 3.14)
-- **操作系统**: Windows / macOS / Linux
-- **内存**: 建议4GB以上
-
-### 1. 克隆项目
+#### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/Ginnn778/ECE-9063-Project.git
 cd ECE-9063-Project
 ```
 
-### 2. 安装依赖
+#### Step 2: Install Dependencies
+
+**Option A: Using pip (Recommended)**
 
 ```bash
 pip install pandas numpy matplotlib seaborn scikit-learn
 ```
 
-或使用虚拟环境：
+**Option B: Using requirements.txt**
 
 ```bash
-# 创建虚拟环境
-python -m venv .venv
-
-# 激活虚拟环境
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
-
-# 安装依赖
-pip install pandas numpy matplotlib seaborn scikit-learn
+pip install -r requirements.txt
 ```
 
-### 3. 运行分析
+**Required Packages:**
+- pandas >= 1.5.0
+- numpy >= 1.23.0
+- matplotlib >= 3.6.0
+- seaborn >= 0.12.0
+- scikit-learn >= 1.2.0
 
-#### 方法1: 运行完整分析（推荐）
+#### Step 3: Verify Installation
 
-**Windows用户**:
 ```bash
-run_analysis.bat
+python -c "import pandas, numpy, matplotlib, seaborn, sklearn; print('All dependencies installed successfully!')"
 ```
 
-**macOS/Linux用户**:
+---
+
+## 📂 Project Structure
+
+```
+ECE-9063-Project/
+│
+├── README.md                          # This file
+│
+├── Home Health Agency Cost Report/    # Data directory
+│   ├── 2020/
+│   │   └── CostReporthha_Final_20.csv # 2020 cost report data
+│   ├── 2021/
+│   │   └── CostReporthha_Final_21.csv # 2021 cost report data
+│   ├── 2022/
+│   │   └── CostReporthha_Final_22.csv # 2022 cost report data
+│   └── visualizations/                # Generated output folder
+│       ├── *.png                      # 13 visualization charts
+│       └── *.txt                      # 4 analysis reports
+│
+├── healthcare_analysis.py             # Main exploratory data analysis
+├── predictive_modeling.py             # Regression models (LR, RF, NN)
+├── clustering_analysis.py             # K-Means clustering implementation
+├── dbscan_outlier_detection.py        # DBSCAN anomaly detection
+│
+├── run_all_analysis.py                # Master script (runs all analyses)
+└── run_all_analysis.bat               # Windows batch file wrapper
+```
+
+---
+
+## How to Run the Code
+
+### Option 1: Run Complete Pipeline (Recommended)
+
+This executes all analyses sequentially and generates all outputs.
+
+**On Windows:**
+```bash
+python run_all_analysis.py
+```
+
+**Or double-click:**
+```
+run_all_analysis.bat
+```
+
+**Expected Runtime:** 2-5 minutes  
+**Note:** *Runtime may vary depending on your computer's CPU, RAM, and system load.*  
+**Expected Output:** 13 PNG visualizations + 4 TXT reports in `visualizations/` folder
+
+---
+
+### Option 2: Run Individual Analyses
+
+#### A. Exploratory Data Analysis
+
 ```bash
 python healthcare_analysis.py
 ```
 
-这将执行：
-- 数据加载与合并
-- 数据清洗（缺失值处理、去重、异常值检测）
-- 8个维度的深度分析
-- 生成8张可视化图表
-- 输出HTML交互式报告
+**Outputs:**
+- `1_Annual_Trends_Analysis.png` - Year-over-year cost trends
+- `2_Cost_Structure_Analysis.png` - Cost breakdown by category
+- `3_Geographic_Distribution_Analysis.png` - State-level cost distribution
+- `4_Profitability_Analysis.png` - Revenue vs. cost analysis
+- `5_Correlation_Analysis.png` - Feature correlation heatmap
+- `6_Visit_Analysis.png` - Service volume patterns
+- `7_Episodes_Analysis.png` - Episode type distribution
+- `8_Institution_Type_Analysis.png` - Control type comparison
+- `analysis_summary.txt` - Statistical summary report
 
-#### 方法2: 运行预测建模
+**Runtime:** ~30-60 seconds  
+**Note:** *Actual runtime may vary based on system specifications.*
+
+---
+
+#### B. Predictive Modeling
 
 ```bash
 python predictive_modeling.py
 ```
 
-这将执行：
-- 特征工程
-- 线性回归模型训练
-- 神经网络模型训练
-- 模型性能对比
-- 生成预测模型对比图表
+**What it does:**
+1. Loads and preprocesses 2020-2022 data
+2. Engineers 8 features (costs, visits, profitability metrics)
+3. Trains 3 models: Linear Regression, Random Forest, Neural Network
+4. Evaluates on train/test split (80/20, time-based)
+5. Generates comparison visualizations
 
-#### 方法3: 生成详细统计报告
+**Outputs:**
+- `9_Predictive_Models_Comparison.png` - 6-panel model comparison
+  - Predictions vs. Actual (LR, RF, NN)
+  - Residual distributions (LR, RF, NN)
+- `model_comparison.txt` - Performance metrics table
+
+**Key Metrics Reported:**
+- Train/Test RMSE
+- Train/Test MAE
+- Train/Test R²
+- Overfitting Rate
+
+**Runtime:** ~15-30 seconds  
+**Note:** *Runtime may vary depending on CPU performance and available RAM.*
+
+---
+
+#### C. K-Means Clustering
 
 ```bash
-python generate_detailed_stats.py
+python clustering_analysis.py
 ```
 
-### 4. 查看结果
+**What it does:**
+1. Aggregates state-level features (mean over 3 years)
+2. Evaluates k=2 to k=8 using three metrics:
+   - Elbow Method (WCSS)
+   - Silhouette Score
+   - Davies-Bouldin Index
+3. Trains final model with optimal k=4
+4. Assigns states to clusters and interprets characteristics
 
-分析完成后，查看以下文件：
+**Outputs:**
+- `10_State_Clustering_Analysis.png` - Multi-panel clustering visualization
+  - Elbow Method plot
+  - Silhouette Score plot
+  - Davies-Bouldin Index plot
+  - PCA 2D cluster visualization
+  - Cluster size distribution (pie chart)
+  - Radar chart (cluster feature profiles)
+- `11_Cluster_Feature_Comparison.png` - Feature comparison bar charts
+- `clustering_report.txt` - Detailed cluster characteristics
 
-- **图表**: `Home Health Agency Cost Report/visualizations/*.png` - 9张PNG格式的专业图表
-- **文本报告**: `Home Health Agency Cost Report/visualizations/detailed_statistics.txt` - 详细统计报告
-- **HTML报告**: `Home Health Agency Cost Report/visualizations/index.html` - 交互式网页报告（**推荐**）
+**Identified Clusters:**
+- Cluster 0 (5 states): High-Cost High-Efficiency
+- Cluster 1 (26 states): Mid-Size Mature Market
+- Cluster 2 (4 states): Large Population High-Competition
+- Cluster 3 (20 states): Small & Profitable
 
-**推荐操作**: 用浏览器打开 `index.html` 获得最佳阅读体验！
-
----
-
----
-
-## 📊 数据清洗详情
-
-本项目实施了系统化的4阶段数据清洗流程：
-
-### 阶段1: 缺失值筛选
-- **方法**: 移除缺失值超过75%的列
-- **结果**: 保留有效数据列，移除噪音
-- **影响**: 去除8,818条低质量记录
-
-### 阶段2: 重复值处理
-- **方法**: 基于关键字段识别并移除重复记录
-- **结果**: 移除114条重复记录
-- **目的**: 确保数据唯一性
-
-### 阶段3: 异常值检测
-- **方法**: IQR（四分位距）方法
-- **参数**: 3.0倍IQR系数（宽松处理）
-- **应用字段**: Total_Cost, Total_Patients_Served, Medicare_Visits, Net_Income
-- **结果**: 移除2,165条极端异常值
-- **理由**: 数据呈严重右偏分布（平均偏度7.33），IQR优于Z-Score
-
-### 阶段4: 缺失值插补
-- **方法**: 均值插补法
-- **应用**: 对剩余数值型字段的缺失值
-- **结果**: 数据完整性达到100%
-
-### 清洗效果
-
-| 指标 | 清洗前 | 清洗后 | 改善 |
-|------|--------|--------|------|
-| **记录数** | 30,378 | 15,644 | 保留51.5% |
-| **数据完整性** | 53.62% | 100% | +46.38% |
-| **重复记录** | 114 | 0 | -100% |
-| **异常值** | 2,165 | 0 | -100% |
-| **数据质量等级** | C | A+ | 提升4个等级 |
+**Runtime:** ~10-20 seconds  
+**Note:** *Execution time varies with system resources and data loading speed.*
 
 ---
 
-## 🤖 预测建模详情
+#### D. DBSCAN Anomaly Detection
 
-### 模型架构
+```bash
+python dbscan_outlier_detection.py
+```
 
-#### 线性回归模型
-- **算法**: LinearRegression (scikit-learn)
-- **特征**: 8个工程特征
-- **优势**: 解释性强，训练速度快
-- **适用**: 线性关系数据
+**What it does:**
+1. Applies DBSCAN with eps=2.615 (optimized via k-distance plot)
+2. Identifies outlier states (noise points, label=-1)
+3. Compares outliers against K-Means cluster assignments
+4. Analyzes root causes of anomalies
 
-#### 神经网络模型
-- **算法**: Multi-Layer Perceptron (MLPRegressor)
-- **架构**: 128-64-32 (三隐藏层)
-- **激活函数**: ReLU
-- **优化器**: Adam
-- **正则化**: L2 (alpha=0.001)
-- **训练**: 最大1000轮，早停机制
+**Outputs:**
+- `12_DBSCAN_Outlier_Detection.png` - 8-panel anomaly analysis
+  - K-Distance plot for eps selection
+  - PCA 2D with outliers highlighted (red X)
+  - Box plots (Total Cost, Profit Margin, Institution Count)
+  - DBSCAN cluster distribution (pie chart)
+  - Outlier feature profiles (radar chart)
+- `outlier_states_report.txt` - Outlier characteristics summary
 
-### 特征工程
+**Identified Outliers:**
+- GU (Guam): Island geography, extreme small scale
+- NJ (New Jersey): Dense urban, high competition
+- NM (New Mexico): Rural-urban hybrid, inefficient distribution
+- NY (New York): Super-scale urban market
 
-创建了8个预测特征：
-
-1. **Year_Norm**: 年份标准化 (0-1范围)
-2. **Medicare_Visits**: Medicare访问量
-3. **Total_Episodes**: 总医疗事件数
-4. **Institution_Count**: 机构数量
-5. **Cost_Per_Visit**: 单次访问成本
-6. **Cost_Per_Institution**: 单机构成本
-7. **Profit_Margin**: 利润率
-8. **State_Cost_Level**: 州成本水平编码
-
-### 模型性能对比
-
-| 指标 | 线性回归 | 神经网络 | 最优模型 |
-|------|----------|----------|----------|
-| **测试RMSE** | $50,341,610 | $101,583,659 | 线性回归 ✓ |
-| **测试MAE** | $28,121,681 | $47,440,838 | 线性回归 ✓ |
-| **测试R²** | 0.9919 (99.19%) | 0.9669 (96.69%) | 线性回归 ✓ |
-| **训练R²** | 0.9942 | 0.9991 | 神经网络 |
-| **训练速度** | 快 | 中等 | 线性回归 ✓ |
-| **可解释性** | 高 | 低 | 线性回归 ✓ |
-
-### 结论
-
-- **线性回归表现优异**: 数据具有强线性关系，线性模型足以捕捉模式
-- **神经网络性能良好**: 但复杂度未带来显著优势
-- **推荐使用**: 线性回归模型（更简单、更快、更易解释）
-- **预测准确度**: 两模型R²均>0.96，预测能力强
+**Runtime:** ~10-20 seconds  
+**Note:** *Performance depends on computational resources available.*
 
 ---
 
-## 💡 业务洞察与建议
+## Understanding the Outputs
 
-### 主要发现
+### Visualization Files
 
-1. **成本压力加剧** 📈
-   - 连续三年成本上升15.8%
-   - 单次访问成本保持稳定，但机构数量增长
-   - **建议**: 优化运营效率，寻找成本控制空间
+All PNG files are saved to: `Home Health Agency Cost Report/visualizations/`
 
-2. **盈利能力下降** 📉
-   - 2022年净收益大幅下降49.5%
-   - 35.1%机构处于亏损状态
-   - **建议**: 加强财务管理，提升盈利能力
+| File | Description |
+|------|-------------|
+| `1_Annual_Trends_Analysis.png` | Yearly cost trends (2020-2022) |
+| `2_Cost_Structure_Analysis.png` | Cost breakdown by service type |
+| `3_Geographic_Distribution_Analysis.png` | State-level cost heatmap |
+| `4_Profitability_Analysis.png` | Revenue vs. cost scatter plots |
+| `5_Correlation_Analysis.png` | Feature correlation matrix |
+| `6_Visit_Analysis.png` | Service volume distributions |
+| `7_Episodes_Analysis.png` | Episode type analysis |
+| `8_Institution_Type_Analysis.png` | Control type comparisons |
+| `9_Predictive_Models_Comparison.png` | Model performance comparison |
+| `10_State_Clustering_Analysis.png` | K-Means clustering results |
+| `11_Cluster_Feature_Comparison.png` | Cluster feature profiles |
+| `12_DBSCAN_Outlier_Detection.png` | Anomaly detection results |
 
-3. **服务需求稳定** ✅
-   - Medicare访问量保持在7000万次/年
-   - 市场需求可持续，行业前景稳定
-   - **建议**: 保持服务质量，扩大市场份额
+### Text Report Files
 
-4. **地区差异明显** 🗺️
-   - TOP3州（CA, TX, FL）占46.7%市场
-   - 医疗资源分布不均，集中度高
-   - **建议**: 在竞争激烈地区寻求差异化定位，考虑开拓欠发达市场
-
-5. **护理成本高企** 💰
-   - RN护理成本占总成本38.7%
-   - 物理治疗占25.8%
-   - **建议**: 重点控制护理和治疗成本，优化人力资源配置
-
-6. **Episodes优化空间** 🎯
-   - 异常Episodes占11.8%，高于理想水平
-   - LUPA和PEP Episodes占比较低
-   - **建议**: 减少异常情况，提高服务标准化程度
-
-7. **数据质量关键** 📊
-   - 清洗后数据质量提升至A+等级
-   - 高质量数据支持准确决策
-   - **建议**: 建立持续的数据质量监控机制
-
-8. **预测能力强** 🔮
-   - 线性回归模型R²=99.19%，预测准确度极高
-   - 成本趋势可预测，便于提前规划
-   - **建议**: 利用预测模型进行财务预算和战略规划
-
-### 实践建议
-
-#### 对医疗机构管理者
-1. **成本控制**: 重点优化护理和物理治疗成本
-2. **提高效率**: 通过数字化手段降低管理成本
-3. **服务质量**: 在稳定访问量基础上提升服务质量
-4. **财务健康**: 加强财务监控，及时调整运营策略
-5. **标准化流程**: 减少异常Episodes，提高服务标准化
-
-#### 对政策制定者
-1. **资源配置**: 关注医疗资源分布不均问题，加强欠发达地区支持
-2. **成本控制**: 出台政策引导机构控制成本
-3. **质量监管**: 建立Episodes质量标准和监管机制
-4. **财务支持**: 为亏损机构提供必要的财务援助或转型指导
-
-#### 对投资者
-1. **区域选择**: 优先考虑成本控制好、盈利能力强的地区
-2. **机构类型**: 关注不同控制类型机构的盈利差异
-3. **风险评估**: 警惕2022年盈利能力下降趋势
-4. **长期前景**: Medicare需求稳定，行业长期可持续
-
-#### 对研究者
-1. **深度分析**: 探索成本与质量的平衡点
-2. **预测建模**: 利用机器学习预测行业趋势
-3. **政策影响**: 研究政策变化对行业的影响
-4. **最佳实践**: 识别高效运营模式并推广
+| File | Content |
+|------|---------|
+| `analysis_summary.txt` | EDA statistics summary |
+| `model_comparison.txt` | Regression model metrics |
+| `clustering_report.txt` | Cluster characteristics |
+| `outlier_states_report.txt` | Outlier analysis details |
 
 ---
 
-## 📝 数据字典
+## Reproducibility Guide
 
-### 数据结构
+### Expected Results
 
-每条记录代表一家 HHA 在一个财政年度内的报告数据，包括以下几大类变量：
+Running the complete pipeline should produce:
 
-### 1. 基本信息
+**1. Data Cleaning:**
+- Original records: 30,378
+- After cleaning: 15,644 (51.5% retention)
+- Missing value threshold: 50%
+- Outlier removal: IQR method with multiplier=3.0
 
-- `rpt_rec_num`: CMS 指派的唯一报告编号
-- `Provider CCN`: CMS 认证号（机构唯一编号）
-- `HHA Name`: 机构名称
-- `Street Address`, `City`, `State Code`, `Zip Code`: 地址信息
-- `Fiscal Year Begin Date` 和 `Fiscal Year End Date`: 报告年度范围
-- `Type of Control`: 机构的控制类型（如政府、私营、非营利等）
+**2. Predictive Modeling:**
 
-### 2. 服务量数据
+| Model | Test RMSE | Test R² |
+|-------|-----------|---------|
+| Linear Regression | $32.32M | 0.9958 |
+| Random Forest | $52.85M | 0.9887 |
+| Neural Network | $106.52M | 0.9543 |
 
-这些字段涵盖服务类型（例如注册护士、物理治疗、职业治疗等）以及医保类型（Medicare 或 Medicaid）分类的访问次数 (Visits) 与患者人数 (Patient Census)，例如：
+**3. Clustering:**
+- Optimal k: 4 (converged via 3 metrics)
+- Silhouette Score: 0.267
+- Davies-Bouldin Index: 0.964
 
-- `Skilled Nursing Care-RN, Medicare Title XVIII Visits`
-- `Physical Therapy, Medicaid Title XIX Patient Census`
+**4. Anomaly Detection:**
+- Outliers: 4 states (7.3%)
+- eps: 2.615
+- min_samples: 3
 
-### 3. 财务信息
+### Verification Steps
 
-- `Net Income or Loss for the period`: 报告期净收益/损失
-- 各类支付类型的总金额，例如：
-  - `Total PPS Payment - full episodes/periods with outliers`
-  - `Total PPS Payment - LUPA episodes/periods`
-  - `Allowable Bad Debts`
-  - `Total Hospice Expenses`
+1. **Check output folder exists:**
+   ```bash
+   ls "Home Health Agency Cost Report/visualizations/"
+   ```
+   Should show 13 PNG files + 4 TXT files
 
-### 数据质量指标
+2. **Verify model metrics in console output:**
+   Look for lines like:
+   ```
+   Linear Regression - Test RMSE: $32,318,779
+   Linear Regression - Test R²: 0.9958
+   ```
 
-- **完整性**: 清洗后达到100%
-- **准确性**: 来自官方成本报告，数据可靠
-- **时效性**: 最新到2022年
-- **覆盖面**: 55个州，11,090家机构，30,378条原始记录
+3. **Inspect clustering report:**
+   ```bash
+   cat "Home Health Agency Cost Report/visualizations/clustering_report.txt"
+   ```
+   Should show 4 clusters with state assignments
 
----
-
-## 🌟 项目亮点
-
-### 技术亮点
-1. ✅ **系统化数据清洗**: 4阶段清洗流程，数据质量从C级提升至A+级
-2. ✅ **智能异常值检测**: IQR方法适应右偏数据分布，宽松系数保留有效数据
-3. ✅ **预测建模**: 线性回归+神经网络双模型，R²>0.96，预测准确度高
-4. ✅ **特征工程**: 8个精心设计的预测特征，捕捉成本驱动因素
-5. ✅ **模型优化**: 神经网络性能从负R²提升至0.9669（140%+改进）
-
-### 分析亮点
-1. ✅ **全面性**: 涵盖8个维度的深度分析（趋势/成本/地理/盈利/效率/相关性/Episodes/机构类型）
-2. ✅ **多维度**: 时间序列+地理空间+类别对比+相关性探索
-3. ✅ **洞察力**: 提供针对性的业务建议和趋势预测
-4. ✅ **科学性**: 统计学方法+机器学习模型相结合
-
-### 可视化亮点
-1. ✅ **专业图表**: 9张高质量PNG图表，涵盖所有分析维度
-2. ✅ **交互式报告**: 中英文双语HTML报告，浏览器直接查看
-3. ✅ **美观设计**: 配色专业，布局清晰，易于理解
-4. ✅ **多种图表**: 折线/柱状/饼图/热力图/箱线图/散点图，表现形式丰富
-
-### 工程亮点
-1. ✅ **代码结构清晰**: 模块化设计，易于维护和扩展
-2. ✅ **可重复性强**: 一键运行脚本，自动化分析流程
-3. ✅ **文档完善**: 详细的README、项目介绍、代码注释
-4. ✅ **跨平台支持**: Windows/macOS/Linux均可运行
-5. ✅ **输出规范**: 标准化的文件命名和目录结构
-
-### 应用价值
-1. ✅ **决策支持**: 为医疗机构、政策制定者、投资者提供数据依据
-2. ✅ **趋势预测**: 利用机器学习模型预测未来成本走势
-3. ✅ **问题诊断**: 识别行业痛点和优化空间
-4. ✅ **最佳实践**: 高质量数据清洗和分析流程可供参考
+4. **Check outlier identification:**
+   ```bash
+   cat "Home Health Agency Cost Report/visualizations/outlier_states_report.txt"
+   ```
+   Should list: GU, NJ, NM, NY
 
 ---
 
-## 🎓 研究价值
+## Troubleshooting
 
-### 理论价值
-- 为医疗经济学研究提供实证数据支持
-- 丰富家庭医疗服务领域的学术研究
-- 建立医疗成本分析的方法论框架
-- 展示数据清洗和预测建模的最佳实践
+### Common Issues
 
-### 实践价值
-- **医疗机构**: 对标分析、成本控制、战略规划
-- **政策制定者**: 行业监测、政策评估、资源配置优化
-- **投资者**: 行业评估、风险识别、投资决策
-- **研究人员**: 案例研究、方法示范、数据参考
+**Issue 1: ModuleNotFoundError**
 
-### 社会价值
-- 促进医疗资源的合理配置
-- 推动医疗服务质量提升
-- 降低医疗成本，减轻患者负担
-- 支持医疗体系的可持续发展
-- 增强医疗行业透明度
+```
+ModuleNotFoundError: No module named 'pandas'
+```
 
-### 教育价值
-- 数据科学课程的实战案例
-- 统计分析和机器学习的综合应用
-- 数据清洗和质量管理的教学素材
-- 可视化和报告撰写的参考范例
+**Solution:**
+```bash
+pip install pandas numpy matplotlib seaborn scikit-learn
+```
 
 ---
 
-## 📚 应用场景
+**Issue 2: File Not Found Error**
 
-### 医疗机构管理
-- **对标分析**: 与同行业、同地区机构比较
-- **成本控制**: 识别成本优化空间，提出改进措施
-- **战略规划**: 基于行业趋势制定发展策略
-- **绩效评估**: 评估运营效率和财务健康度
+```
+FileNotFoundError: [Errno 2] No such file or directory: 'Home Health Agency Cost Report/2020/...'
+```
 
-### 政府监管部门
-- **行业监测**: 了解行业整体运行状况和发展趋势
-- **政策评估**: 评价医疗政策的实施效果
-- **资源配置**: 识别医疗资源分布不均问题，优化配置
-- **质量监管**: 建立服务质量标准和监管机制
-
-### 投资机构
-- **行业研究**: 深入了解家庭医疗服务行业现状
-- **风险评估**: 识别行业风险和机构财务健康问题
-- **标的筛选**: 基于数据选择优质投资标的
-- **估值分析**: 为投资决策提供数据支撑
-
-### 学术研究
-- **实证研究**: 利用真实数据验证理论假设
-- **方法论**: 数据清洗、分析、建模的方法参考
-- **案例教学**: 作为数据科学课程的教学案例
-- **论文写作**: 提供数据支撑和分析思路
+**Solution:**
+- Ensure you're running scripts from the project root directory
+- Verify data files exist in correct folders:
+  ```bash
+  ls "Home Health Agency Cost Report/2020/"
+  ls "Home Health Agency Cost Report/2021/"
+  ls "Home Health Agency Cost Report/2022/"
+  ```
 
 ---
 
-## 🔒 数据伦理
+**Issue 3: Memory Error**
 
-本项目严格遵守数据使用规范：
+```
+MemoryError: Unable to allocate array
+```
 
-✅ **公开数据**: 使用CMS公开发布的数据，不涉及隐私信息
-
-✅ **合法使用**: 仅用于学术研究和教育目的
-
-✅ **遵守法规**: 遵守数据使用相关法律法规
-
-✅ **客观呈现**: 结果客观呈现，不带偏见
-
-✅ **透明方法**: 分析方法和代码完全公开透明
+**Solution:**
+- Close other applications to free RAM
+- Reduce dataset size by modifying cleaning threshold in scripts
+- Use a machine with more RAM (8GB+ recommended)
 
 ---
 
+**Issue 4: Matplotlib Backend Error**
 
-## 📄 许可证
+```
+RuntimeError: Invalid DISPLAY variable
+```
 
-本项目采用 MIT 许可证。详见 LICENSE 文件。
-
----
-
-## 🙏 致谢
-
-- 感谢 **美国医疗保险和医疗补助服务中心（CMS）** 提供高质量的公开数据
-- 感谢 **Python开源社区** 提供强大的数据分析工具
-- 感谢所有为本项目提供反馈和建议的朋友们
-
----
-
-**数据时间范围**: 2020-2022年  
-**数据来源**: Centers for Medicare & Medicaid Services (CMS)  
-**项目完成时间**: 2025年11月  
-**最后更新**: 2025年11月10日
-
+**Solution:**
+Add to top of Python scripts:
+```python
+import matplotlib
+matplotlib.use('Agg')  # Non-interactive backend
+```
 
 ---
 
-## 📋 更新日志
+**Issue 5: Unicode Errors (Windows)**
 
-### v2.0 (2025-11-10)
-- ✨ 新增预测建模模块（线性回归+神经网络）
-- ✨ 实现系统化的4阶段数据清洗流程
-- ✨ 添加IQR异常值检测（3.0倍系数）
-- ✨ 数据质量从C级提升至A+级
-- ✨ 神经网络性能优化（R²从-0.44提升至0.97）
-- ✨ 新增模型对比可视化图表
-- ✨ 完善README文档，整合项目介绍
+```
+UnicodeDecodeError: 'charmap' codec can't decode byte
+```
 
-### v1.0 (初始版本)
-- ✅ 实现8个维度的数据分析
-- ✅ 生成8张专业可视化图表
-- ✅ 创建中英文双语HTML交互式报告
-- ✅ 基础数据清洗和统计分析
+**Solution:**
+Modify file reading in scripts:
+```python
+pd.read_csv('file.csv', encoding='utf-8', low_memory=False)
+```
 
 ---
+
+## Code Structure Details
+
+### Module Breakdown
+
+#### `healthcare_analysis.py`
+- **Purpose:** Exploratory Data Analysis (EDA)
+- **Architecture:** Object-oriented design using `HealthcareAnalysis` class
+- **Key Methods:**
+  - `__init__(base_path)`: Initializes analysis with data directory path
+  - `load_data()`: Loads 2020-2022 CSV files and combines them with year labels
+  - `clean_data()`: 50% missing value threshold + IQR outlier removal (multiplier=3.0)
+  - `basic_statistics()`: Generates summary statistics for cleaned data
+  - `cost_analysis()`: Analyzes total cost trends across years
+  - `visit_analysis()`: Examines Medicare visit patterns and distributions
+  - `geographic_analysis()`: State-level cost distribution analysis
+  - `profitability_analysis()`: Revenue vs. cost relationship analysis
+  - `correlation_analysis()`: Creates feature correlation heatmap
+  - `episode_analysis()`: Analyzes episode types and visit patterns
+  - `visualize_all(output_dir)`: Generates all 8 EDA visualizations
+  - `_plot_yearly_trends()`: Creates annual trend charts (internal method)
+  - `_plot_cost_structure()`: Creates cost structure breakdown (internal method)
+  - `_plot_geographic_distribution()`: Creates state distribution map (internal method)
+  - `_plot_profitability()`: Creates profitability scatter plots (internal method)
+  - `_plot_correlation_heatmap()`: Creates correlation matrix (internal method)
+  - `_plot_visit_analysis()`: Creates visit pattern charts (internal method)
+  - `_plot_episodes_analysis()`: Creates episode analysis charts (internal method)
+  - `_plot_control_type_distribution()`: Creates institution type charts (internal method)
+  - `generate_summary_report(output_path)`: Writes text summary to file
+- **Lines of Code:** ~1,385
+
+#### `predictive_modeling.py`
+- **Purpose:** Regression models for healthcare cost prediction
+- **Architecture:** `TimeSeriesPredictor` class for model training and evaluation
+- **Key Methods:**
+  - `__init__(data)`: Initializes predictor with combined 3-year data
+  - `prepare_data()`: Aggregates state-yearly data and engineers 8 features
+  - `train_models()`: Trains all 3 models (LR, RF, NN) with optimized hyperparameters
+  - `compare_models()`: Compares model performance using RMSE, MAE, R², overfitting rate
+  - `visualize_results(output_dir)`: Generates 6-panel model comparison visualization
+  - `train_models_for_custom_target(df, feature_cols, target_col)`: Standalone utility function
+- **Models:**
+  - Linear Regression (default scikit-learn parameters)
+  - Random Forest (n_estimators=50, max_depth=5, min_samples_split=10)
+  - Neural Network (architecture: 8→32→16→1, alpha=0.01, early_stopping=True)
+- **Lines of Code:** ~538
+
+#### `clustering_analysis.py`
+- **Purpose:** K-Means market segmentation at state level
+- **Architecture:** `StateClusteringAnalysis` class for clustering workflow
+- **Key Methods:**
+  - `__init__(data)`: Initializes clustering analyzer with combined data
+  - `prepare_features()`: Aggregates state-level features (3-year average, 8 features)
+  - `find_optimal_clusters(max_k=10)`: Evaluates k=2 to k=10 using 3 metrics (Elbow, Silhouette, DB)
+  - `perform_clustering(n_clusters=4)`: Trains K-Means model with specified k
+  - `analyze_clusters()`: Interprets cluster characteristics and assigns descriptive labels
+  - `generate_cluster_summary()`: Creates detailed text summary of each cluster
+  - `visualize_results(optimal_k_info, output_dir)`: Generates multi-panel clustering visualizations
+  - `_create_feature_comparison_chart(output_path)`: Creates feature comparison bar charts (internal method)
+- **Hyperparameters:**
+  - n_clusters=4 (optimized via 3-metric convergence)
+  - init='k-means++'
+  - n_init=10
+  - random_state=42
+- **Lines of Code:** ~543
+
+#### `dbscan_outlier_detection.py`
+- **Purpose:** Density-based anomaly detection for outlier states
+- **Architecture:** `DBSCANOutlierDetector` class for outlier identification
+- **Key Methods:**
+  - `__init__(data)`: Initializes outlier detector with combined data
+  - `prepare_features()`: Prepares 8 state-level features (consistent with clustering)
+  - `optimize_eps(k=4)`: Calculates k-distance plot to find optimal eps parameter
+  - `detect_outliers(eps=None, min_samples=3)`: Applies DBSCAN and identifies noise points (label=-1)
+  - `analyze_outliers()`: Performs root cause analysis of identified outlier states
+  - `generate_outlier_report()`: Creates detailed text report of outlier characteristics
+  - `compare_with_kmeans()`: Compares DBSCAN outliers vs. K-Means cluster assignments
+  - `visualize_results(k_distances, output_dir)`: Generates 8-panel outlier detection visualization
+- **Hyperparameters:**
+  - eps=2.615 (optimized via k-distance plot)
+  - `main()`: Execution entry point
+- **Hyperparameters:**
+  - eps=2.615 (optimized via k-distance plot)
+  - min_samples=3
+  - metric='euclidean'
+- **Lines of Code:** ~700
+
+#### `run_all_analysis.py`
+- **Purpose:** Master orchestration script
+- **Execution Flow:**
+  1. Check dependencies
+  2. Run healthcare_analysis.py
+  3. Run predictive_modeling.py
+  4. Run clustering_analysis.py
+  5. Run dbscan_outlier_detection.py
+  6. Print completion summary
+- **Lines of Code:** ~150
+
+---
+
+## 🎓 Key Technical Details
+
+### Data Preprocessing Pipeline
+
+```
+Raw Data (30,378 records)
+    ↓
+Step 1: Missing Value Filtering (>50% → remove)
+    → 17,411 records retained
+    ↓
+Step 2: Duplicate Removal
+    → 17,304 records retained
+    ↓
+Step 3: IQR Outlier Detection (multiplier=3.0)
+    → Applied to: Total Cost, Medicare Visits, Net Revenue, Episodes
+    → 15,644 records retained
+    ↓
+Step 4: Mean Imputation (remaining missing values)
+    → 0% missing values achieved
+    ↓
+Final Dataset: 15,644 records (51.5% retention)
+```
+
+### Feature Engineering
+
+8 engineered features per state (aggregated over 3 years):
+
+1. **Total_Cost_Mean** - Average annual total cost
+2. **Medicare_Visits_Mean** - Average Medicare visit volume
+3. **Institution_Count** - Number of healthcare institutions
+4. **Cost_Per_Visit** - Total_Cost / Medicare_Visits
+5. **Cost_Per_Institution** - Total_Cost / Institution_Count
+6. **Profit_Margin** - (Net_Income / Net_Revenue) × 100
+7. **Avg_Episodes_Per_Inst** - Total_Episodes / Institution_Count
+8. **Cost_Volatility** - Std(Cost_2020:2022) / Mean(Cost)
+
+### Model Architectures
+
+**Neural Network (MLP) Details:**
+```
+Input Layer: 8 features
+    ↓
+Hidden Layer 1: 32 neurons, ReLU activation
+    ↓
+Hidden Layer 2: 16 neurons, ReLU activation
+    ↓
+Output Layer: 1 neuron, Linear activation
+
+Regularization:
+- L2 penalty: alpha=0.01 (10x stronger than default)
+- Early stopping: patience=30
+- Adaptive learning rate
+- Validation split: 20%
+```
+
+**Random Forest Details:**
+```
+Hyperparameters (optimized to reduce overfitting):
+- n_estimators: 50 (reduced from 100)
+- max_depth: 5 (reduced from 8)
+- min_samples_split: 10 (increased from 5)
+- min_samples_leaf: 5 (increased from 2)
+- max_features: 'sqrt' (feature randomization)
+- bootstrap: True
+- oob_score: True (out-of-bag validation)
+```
+
+---
+
+## References
+
+### Data Source
+Centers for Medicare & Medicaid Services (CMS). (2024). Home Health Agency Cost Report Data (2020-2022). U.S. Department of Health and Human Services. https://catalog.data.gov/dataset/home-health-agency-cost-report-927af
+
+### Related Work (2024-2025)
+- Ashfaq, M. T., et al. (2025). Scalable hybrid deep models for individual pharmacy cost prediction. *IEEE Access*, 13, 31912-31935.
+- Khan, M. M., & Alkhathami, M. (2024). Anomaly detection in IoT-based healthcare. *Scientific Reports*, 14, 5872.
+- Sharma, D., et al. (2024). Advanced clustering and predictive modeling using AI/ML algorithms in smart healthcare. *Proc. I3CEET*, 719-724.
+
+---
+
+## License
+
+This project is for educational purposes as part of ECE 9063 coursework. Data source: CMS public use files.
+
+---
+
+## Contact
+
+For questions or issues, please open a GitHub issue or contact the project maintainer.
+
+---
+
+## Checklist for Reviewers
+
+- [ ] Dependencies installed successfully
+- [ ] `run_all_analysis.py` executes without errors
+- [ ] 13 PNG visualizations generated in `visualizations/` folder
+- [ ] 4 TXT reports generated in `visualizations/` folder
+- [ ] Model metrics match expected results (LR: R²=0.9958)
+- [ ] Clustering identifies k=4 with 4 distinct clusters
+- [ ] DBSCAN identifies 4 outliers: GU, NJ, NM, NY
+- [ ] All charts render correctly
+- [ ] Execution completes within 5 minutes
+
+**If all boxes checked: Reproducibility Verified!**

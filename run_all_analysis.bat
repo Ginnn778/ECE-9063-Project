@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 > nul
 echo ================================================================================
-echo ECE-9063 Project - 完整分析管道
+echo ECE-9063 Project - Complete Pipeline Analysis
 echo Healthcare Data Analysis Pipeline
 echo ================================================================================
 echo.
@@ -10,6 +10,6 @@ python run_all_analysis.py
 
 echo.
 echo ================================================================================
-echo 执行完成！按任意键退出...
+echo Execution complete! Press any key to exit...
 echo ================================================================================
 pause > nul

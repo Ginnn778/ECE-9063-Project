@@ -19,6 +19,7 @@ try:
     warnings.filterwarnings('ignore')
 
     from predictive_modeling import train_models_for_custom_target
+    from predictive_modeling import TimeSeriesPredictor
     
     # Set English font
     plt.rcParams['font.family'] = 'Arial'
@@ -1249,20 +1250,79 @@ class HealthcareAnalysis:
         # 3. Average Total Cost by Type
         cost_by_type = control_data[control_data['Total Cost'] > 0].groupby('Control_Type_Name')['Total Cost'].mean() / 1e6
         cost_by_type = cost_by_type.sort_values(ascending=False)
+        predictor = getattr(self, "cost_predictor", None)
+
+        if predictor is not None and getattr(predictor, "best_model", None) is not None:
+            has_pred_cost = True
+
+            # aggregate features per control type (one row per type)
+            grouped = control_data.groupby('Control_Type_Name').agg({
+                'Total Cost': 'sum',
+                'Total, Medicare Title XVIII Visits': 'sum',
+                'Total Episodes-Total Visits': 'sum',
+                'Provider CCN': 'nunique',
+                'Net Income or Loss for the period (line 18 plus line 32)': 'sum',
+                'Year': 'mean'
+            }).reset_index()
+
+            grouped = grouped.rename(columns={
+                'Total Cost': 'Total_Cost',
+                'Total, Medicare Title XVIII Visits': 'Medicare_Visits',
+                'Total Episodes-Total Visits': 'Total_Episodes',
+                'Provider CCN': 'Institution_Count',
+                'Net Income or Loss for the period (line 18 plus line 32)': 'Net_Income',
+                'Control_Type_Name': 'Control_Type_Name'
+            })
+
+            # use helper in predictive_modeling.py
+            pred_table = predictor.predict_for_institution_types(grouped)
+            # keep a copy if needed later
+            self.institution_prediction_table = pred_table
+
+            # align with cost_by_type order
+            pred_cost = pred_table.set_index('Control_Type_Name')['Pred_Avg_Total_Cost_M'] \
+                                .reindex(cost_by_type.index)
+        else:
+            has_pred_cost = False
+            pred_cost = None
+
+        # bar plot – actual average total cost
         axes[1, 0].barh(range(len(cost_by_type)), cost_by_type.values, color='lightcoral')
         axes[1, 0].set_yticks(range(len(cost_by_type)))
         axes[1, 0].set_yticklabels(cost_by_type.index)
         axes[1, 0].set_title('Average Total Cost by Institution Type', fontsize=12, fontweight='bold')
         axes[1, 0].set_xlabel('Average Total Cost (Million USD)')
         axes[1, 0].invert_yaxis()
+
+        # labels: show actual + predicted if available
         for i, v in enumerate(cost_by_type.values):
-            axes[1, 0].text(v, i, f'${v:.2f}M', va='center')
+            if has_pred_cost and pred_cost is not None and not pd.isna(pred_cost.iloc[i]):
+                label = f'${v:.2f}M\n(Pred: ${pred_cost.iloc[i]:.2f}M)'
+            else:
+                label = f'${v:.2f}M'
+            axes[1, 0].text(
+                v,
+                i,
+                label,
+                va='center',
+                ha='left',
+                fontsize=8
+            )
         
         # 4. Average Net Income by Type
         income_by_type = control_data[
             control_data['Net Income or Loss for the period (line 18 plus line 32)'].notna()
         ].groupby('Control_Type_Name')['Net Income or Loss for the period (line 18 plus line 32)'].mean() / 1e6
         income_by_type = income_by_type.sort_values(ascending=False)
+        pred_df = getattr(self, 'institution_prediction_table', None)
+
+        if isinstance(pred_df, pd.DataFrame):
+            has_pred_income = True
+            pred_income = pred_df.set_index('Control_Type_Name')['Pred_Avg_Net_Income_M'] \
+                                .reindex(income_by_type.index)
+        else:
+            has_pred_income = False
+            pred_income = None
         colors_income = ['green' if x > 0 else 'red' for x in income_by_type.values]
         axes[1, 1].barh(range(len(income_by_type)), income_by_type.values, color=colors_income)
         axes[1, 1].set_yticks(range(len(income_by_type)))
@@ -1272,8 +1332,20 @@ class HealthcareAnalysis:
         axes[1, 1].set_xlabel('Average Net Income (Million USD)')
         axes[1, 1].invert_yaxis()
         for i, v in enumerate(income_by_type.values):
-            axes[1, 1].text(v, i, f'${v:.2f}M', va='center', 
-                          ha='left' if v > 0 else 'right')
+            if has_pred_income and pred_income is not None and not pd.isna(pred_income.iloc[i]):
+                # show actual + predicted in one label
+                label = f'${v:.2f}M\n(Pred: ${pred_income.iloc[i]:.2f}M)'
+            else:
+                label = f'${v:.2f}M'
+
+            axes[1, 1].text(
+                v,
+                i,
+                label,
+                va='center',
+                ha='left' if v > 0 else 'right',
+                fontsize=8
+            )
         
         plt.tight_layout()
         plt.savefig(output_path / '8_Institution_Type_Analysis.png', dpi=300, bbox_inches='tight')
@@ -1358,6 +1430,17 @@ def main():
     # Clean data - remove rows with excessive missing values
     analyzer.clean_data()
     
+    # ------------------------------------------------------------
+    # Train cost prediction models once and attach to analyzer
+    # ------------------------------------------------------------
+    predictor = TimeSeriesPredictor(analyzer.combined_data.copy())
+    predictor.prepare_data()
+    predictor.train_models()
+    predictor.compare_models()   # optional: print comparison table to console
+
+    # Expose the trained predictor to HealthcareAnalysis
+    analyzer.cost_predictor = predictor
+
     # Perform analysis
     print("\nStarting data analysis...")
     analyzer.basic_statistics()

@@ -46,6 +46,9 @@ class TimeSeriesPredictor:
         self.feature_cols = []
         self.target_col = 'Total_Cost'  # Note: Column name after aggregation
         
+        self.best_model_name = None
+        self.best_model = None
+
     def prepare_data(self):
         """Data preparation and feature engineering"""
         print("\n" + "="*80)
@@ -153,7 +156,8 @@ class TimeSeriesPredictor:
             'predictions_train': lr_pred_train_orig,
             'predictions_test': lr_pred_test_orig,
             'y_train': y_train_orig,
-            'y_test': y_test_orig
+            'y_test': y_test_orig,
+            'model': self.lr_model
         }
         
         print(f"✓ Linear Regression - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:.4f}")
@@ -192,7 +196,8 @@ class TimeSeriesPredictor:
             'predictions_train':rf_pred_train,
             'predictions_test':rf_pred_test,
             'y_train':y_train_orig,
-            'y_test':y_test_orig
+            'y_test':y_test_orig,
+            'model': self.rf_model
         }
 
         print(f"Random Forest - Test RMSE: ${lr_results['test_rmse']:,.2f}, R²: {lr_results['test_r2']:,.4f}")
@@ -242,14 +247,79 @@ class TimeSeriesPredictor:
             'predictions_train': nn_pred_train_orig,
             'predictions_test': nn_pred_test_orig,
             'y_train': y_train_orig,
-            'y_test': y_test_orig
+            'y_test': y_test_orig,
+            'model': self.nn_model
         }
         
         print(f"✓ Neural Network - Test RMSE: ${nn_results['test_rmse']:,.2f}, R²: {nn_results['test_r2']:.4f}")
         
         self.results = {'lr': lr_results, 'nn': nn_results, 'rf': rf_results}
+        self.best_model_name = min(self.results.keys(), key=lambda k: self.results[k]['test_rmse'])
+        self.best_model = self.results[self.best_model_name]['model']
         return self.results
     
+    def predict_for_institution_types(self, grouped_df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Use the already–trained best model to predict average total cost and
+        average net income for each institution control type.
+
+        Parameters
+        ----------
+        grouped_df : DataFrame
+            One row per control type. It must contain at least:
+            - 'Control_Type_Name'
+            - 'Total_Cost'        : summed total cost over the period
+            - 'Medicare_Visits'   : summed Medicare visits
+            - 'Total_Episodes'    : summed episodes/visits
+            - 'Institution_Count' : number of institutions in this type
+            - 'Net_Income'        : summed net income over the period
+            - 'Year'              : mean or representative year (e.g., 2021)
+
+        Returns
+        -------
+        DataFrame with:
+            Control_Type_Name
+            Avg_Total_Cost_M         : actual average total cost (Million USD)
+            Pred_Avg_Total_Cost_M    : predicted average total cost (Million USD)
+            Avg_Net_Income_M         : actual average net income (Million USD)
+            Pred_Avg_Net_Income_M    : predicted average net income (Million USD)
+        """
+        if self.best_model is None:
+            raise RuntimeError("Models are not trained. Call train_models() first.")
+
+        df = grouped_df.copy()
+
+        # Feature engineering must be consistent with prepare_data()
+        df['Year_Norm'] = (df['Year'] - 2020) / 2
+        df['Cost_Per_Visit'] = df['Total_Cost'] / (df['Medicare_Visits'] + 1)
+        df['Cost_Per_Institution'] = df['Total_Cost'] / (df['Institution_Count'] + 1)
+        df['Profit_Margin'] = df['Net_Income'] / (df['Total_Cost'] + 1)
+
+        # Approximate a "state-level cost" feature using average cost per institution
+        df['State_Cost_Level'] = df['Total_Cost'] / (df['Institution_Count'] + 1)
+
+        # Use the same feature order and scaler as during training
+        X_new = df[self.feature_cols].values
+        X_new_scaled = self.scaler_X.transform(X_new)
+
+        # Predict and inverse-transform the target
+        y_pred_scaled = self.best_model.predict(X_new_scaled)
+        y_pred = self.scaler_y.inverse_transform(y_pred_scaled.reshape(-1, 1)).ravel()
+        df['Pred_Total_Cost'] = y_pred
+
+        # Convert to average per institution (Million USD)
+        eps = 1e-9
+        df['Avg_Total_Cost_M'] = df['Total_Cost'] / (df['Institution_Count'] + eps) / 1e6
+        df['Pred_Avg_Total_Cost_M'] = df['Pred_Total_Cost'] / (df['Institution_Count'] + eps) / 1e6
+
+        df['Avg_Net_Income_M'] = df['Net_Income'] / (df['Institution_Count'] + eps) / 1e6
+        df['Pred_Total_Income'] = df['Pred_Total_Cost'] * df['Profit_Margin']
+        df['Pred_Avg_Net_Income_M'] = df['Pred_Total_Income'] / (df['Institution_Count'] + eps) / 1e6
+
+        return df[['Control_Type_Name',
+                   'Avg_Total_Cost_M', 'Pred_Avg_Total_Cost_M',
+                   'Avg_Net_Income_M', 'Pred_Avg_Net_Income_M']]
+
     def compare_models(self):
         """Compare models"""
         print("\n" + "="*80)

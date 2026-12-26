@@ -10,11 +10,11 @@
 **Semester:** Fall 2025
 
 **Group Members:**
-- Yining Sui - 251195807
-- Linshuo Zhang - 251403113
-- Chenghao Li - 251485138
-- Mingsen Hu - 251456310
-- Jiayang Song - 251474359 
+- Yining Sui
+- Linshuo Zhang
+- Chenghao Li
+- Mingsen Hu
+- Jiayang Song
 
 ---
 ## Abstract
